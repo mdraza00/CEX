@@ -1,9 +1,8 @@
 import "./index.css";
+import { Login } from "./screens";
 
 export function App() {
-  return (
-    <p>Hello world</p>
-  );
+  return <Login />;
 }
 
 export default App;
