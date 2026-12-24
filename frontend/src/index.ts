@@ -4,7 +4,7 @@ import index from "./index.html";
 const server = serve({
   routes: {
     // Serve index.html for all unmatched routes.
-    "/*": index
+    "/*": index,
   },
 
   development: process.env.NODE_ENV !== "production" && {
