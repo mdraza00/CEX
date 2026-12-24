@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "bun --watch run ./index.ts",
     "typecheck": "bun check",
+    "seed": "bun run ./src/prisma/seed.ts",
     "contract:emit": "prisma contract emit",
     "migration:status": "bunx prisma migration status",
     "migration:plan": "bunx prisma migration plan --from @empty --name <name>",
