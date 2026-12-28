@@ -3,7 +3,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import { env } from "./src/env";
-import { authRouter, stockRouter } from "./src/routes";
+import { authRouter, stockRouter, walletRouter } from "./src/routes";
 
 const app = express();
 const PORT = env.PORT;
@@ -23,6 +23,8 @@ app.use(cookieParser());
 app.use("/api/auth", authRouter);
 
 app.use("/api/stocks", stockRouter);
+
+app.use("/api/wallet", walletRouter);
 
 app.listen(PORT, () => {
   console.log(`🚀🚀 Server is running on port ${PORT} 🚀🚀`);

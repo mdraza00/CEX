@@ -1,0 +1,364 @@
+[
+  {
+    "id": "column.public.Stock.decimals",
+    "label": "Add column \"decimals\" to \"Stock\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "decimals",
+        "table": "Stock"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"decimals\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Stock",
+          "decimals"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"decimals\" on \"Stock\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"decimals\"",
+        "sql": "ALTER TABLE \"public\".\"Stock\" ADD COLUMN \"decimals\" int4 DEFAULT 8 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"decimals\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Stock",
+          "decimals"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"decimals\" on \"Stock\""
+        }
+      },
+      {
+        "description": "verify column \"decimals\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Stock",
+          "decimals",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"decimals\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Stock",
+          "decimals",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterType.Holding.quantity",
+    "label": "Alter type of \"Holding\".\"quantity\" to numeric",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "quantity",
+        "table": "Holding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"quantity\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Holding",
+          "quantity"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"quantity\" on \"Holding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"quantity\" to numeric",
+        "sql": "ALTER TABLE \"public\".\"Holding\" ALTER COLUMN \"quantity\" TYPE numeric USING \"quantity\"::numeric",
+        "meta": {
+          "convertedColumn": {
+            "table": "Holding",
+            "column": "quantity",
+            "by": "cast"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"quantity\" has type \"numeric\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Holding",
+          "quantity",
+          "numeric"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.Wallet.balance",
+    "label": "Alter type of \"Wallet\".\"balance\" to int4",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "balance",
+        "table": "Wallet"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"balance\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Wallet",
+          "balance"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"balance\" on \"Wallet\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"balance\" to int4",
+        "sql": "ALTER TABLE \"public\".\"Wallet\" ALTER COLUMN \"balance\" TYPE int4 USING \"balance\"::int4",
+        "meta": {
+          "convertedColumn": {
+            "table": "Wallet",
+            "column": "balance",
+            "by": "cast"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"balance\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Wallet",
+          "balance",
+          "integer"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "setDefault.Wallet.balance",
+    "label": "Set default on \"Wallet\".\"balance\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "balance",
+        "table": "Wallet"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"balance\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Wallet",
+          "balance"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"balance\" on \"Wallet\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"balance\"",
+        "sql": "ALTER TABLE \"public\".\"Wallet\" ALTER COLUMN \"balance\" SET DEFAULT 0"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.Holding.holding_quantity_non_negative_0c3c802b",
+    "label": "Add check constraint \"holding_quantity_non_negative_0c3c802b\" on \"Holding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "holding_quantity_non_negative_0c3c802b",
+        "table": "Holding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"holding_quantity_non_negative_0c3c802b\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "holding_quantity_non_negative_0c3c802b",
+          "public",
+          "\"public\".\"Holding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"holding_quantity_non_negative_0c3c802b\" on \"Holding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"holding_quantity_non_negative_0c3c802b\"",
+        "sql": "ALTER TABLE \"public\".\"Holding\" ADD CONSTRAINT \"holding_quantity_non_negative_0c3c802b\" CHECK (quantity>=0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"holding_quantity_non_negative_0c3c802b\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "holding_quantity_non_negative_0c3c802b",
+          "public",
+          "\"public\".\"Holding\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Holding.Holding_walletId_stockId_key",
+    "label": "Add unique constraint on \"Holding\" (walletId, stockId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Holding_walletId_stockId_key",
+        "table": "Holding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Holding_walletId_stockId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Holding_walletId_stockId_key",
+          "public",
+          "\"public\".\"Holding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Holding_walletId_stockId_key\" on \"Holding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Holding_walletId_stockId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Holding\" ADD CONSTRAINT \"Holding_walletId_stockId_key\" UNIQUE (\"walletId\", \"stockId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Holding_walletId_stockId_key\" exists on (walletId, stockId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Holding_walletId_stockId_key",
+          "public",
+          "\"public\".\"Holding\"",
+          "u",
+          "[\"walletId\",\"stockId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Wallet.wallet_balance_non_negative_f70191a8",
+    "label": "Add check constraint \"wallet_balance_non_negative_f70191a8\" on \"Wallet\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "wallet_balance_non_negative_f70191a8",
+        "table": "Wallet"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"wallet_balance_non_negative_f70191a8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "wallet_balance_non_negative_f70191a8",
+          "public",
+          "\"public\".\"Wallet\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"wallet_balance_non_negative_f70191a8\" on \"Wallet\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"wallet_balance_non_negative_f70191a8\"",
+        "sql": "ALTER TABLE \"public\".\"Wallet\" ADD CONSTRAINT \"wallet_balance_non_negative_f70191a8\" CHECK (balance >= 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"wallet_balance_non_negative_f70191a8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "wallet_balance_non_negative_f70191a8",
+          "public",
+          "\"public\".\"Wallet\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

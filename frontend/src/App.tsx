@@ -1,7 +1,7 @@
 import "./index.css";
 import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, Outlet } from "react-router";
-import { Home, Login, Signup } from "./screens";
+import { Home, Login, Signup, Wallet } from "./screens";
 import { GuestRoute, ProtectedRoute } from "./routes/guards";
 import { useAuthStore } from "./store";
 
@@ -21,6 +21,7 @@ export function App() {
         </Route>
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<Home />} />
+          <Route path="/wallet" element={<Wallet />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

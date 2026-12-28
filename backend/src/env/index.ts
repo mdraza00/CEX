@@ -18,6 +18,9 @@ const envSchema = z.object({
   JWT_SECRET: z
     .string({ error: "JWT_SECRET is required" })
     .min(32, "JWT_SECRET must be at least 32 characters"),
+  FRONTEND_URL: z
+    .string({ error: "FRONTEND_URL is required" })
+    .min(1, "FRONTEND_URL is required"),
 });
 
 export type Env = z.infer<typeof envSchema>;

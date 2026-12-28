@@ -11,12 +11,44 @@ model User {
   password  String
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
+  Wallet    Wallet?
 }
 
 model Stock {
-  id     Int    @id @default(autoincrement())
-  icon   String
-  name   String
-  symbol String
-  price  Int
+  id        Int                @id @default(autoincrement())
+  icon      String
+  name      String
+  symbol    String             @unique
+  price     Int
+  decimals  Int                @default(8)
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  Holding   Holding[]
+}
+
+model Wallet {
+  id        Int                @id @default(autoincrement())
+  balance   Int                @default(0)
+  currency  String             @default("USD")
+  userId    Int                @unique
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  User      User               @relation(fields: [userId], references: [id])
+  Holding   Holding[]
+
+  @@check(expression: sql`balance >= 0`, name: "wallet_balance_non_negative")
+}
+
+model Holding {
+  id        Int                      @id @default(autoincrement())
+  walletId  Int
+  stockId   Int
+  quantity  BigInt(storage: numeric)
+  createdAt DateTime                 @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  Wallet    Wallet                   @relation(fields: [walletId], references: [id])
+  Stock     Stock                    @relation(fields: [stockId], references: [id])
+
+  @@unique([walletId, stockId])
+  @@check(expression: sql`quantity>=0`, name: "holding_quantity_non_negative")
 }
