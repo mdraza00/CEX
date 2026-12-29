@@ -102,13 +102,18 @@ export function Wallet() {
 
   const holdings = wallet?.Holding ?? [];
   const usdBalanceCents = BigInt(wallet?.balance ?? 0);
+  const usdLockedCents = BigInt(wallet?.lockedBalance ?? 0);
 
   const holdingsValueCents = useMemo(
-    () => holdings.reduce((sum, item) => sum + BigInt(item.value), 0n),
+    () =>
+      holdings.reduce(
+        (sum, item) => sum + BigInt(item.value) + BigInt(item.lockedValue ?? "0"),
+        0n,
+      ),
     [holdings],
   );
 
-  const totalValueCents = usdBalanceCents + holdingsValueCents;
+  const totalValueCents = usdBalanceCents + usdLockedCents + holdingsValueCents;
 
   const estimatedCoinValueCents = useMemo(() => {
     if (!selectedCoin || !amountInput.trim()) return 0n;
@@ -235,6 +240,12 @@ export function Wallet() {
             >
               Wallet
             </Link>
+            <Link
+              to="/history"
+              className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#606060] transition-colors hover:bg-black/5 hover:text-[#171717]"
+            >
+              History
+            </Link>
           </nav>
         </div>
 
@@ -354,7 +365,11 @@ export function Wallet() {
                         <p className="text-[15px] font-medium tabular-nums text-[#171717]">
                           {formatCents(usdBalanceCents)}
                         </p>
-                        <p className="text-[12px] text-[#606060]">Cash</p>
+                        <p className="text-[12px] text-[#606060]">
+                          {usdLockedCents > 0n
+                            ? `${formatCents(usdLockedCents)} locked`
+                            : "Cash"}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -378,27 +393,46 @@ export function Wallet() {
                             key={holding.id}
                             className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-black/3"
                           >
-                            <CoinAvatar symbol={stock.symbol} icon={stock.icon} />
-                            <div className="flex flex-1 flex-col">
-                              <span className="text-[15px] font-medium text-[#171717]">
-                                {stock.name}
-                              </span>
-                              <span className="text-[13px] text-[#606060]">
-                                {stock.symbol}/USD · {formatCents(stock.price)}
-                              </span>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-[15px] font-medium tabular-nums text-[#171717]">
-                                {formatCents(holding.value)}
-                              </p>
-                              <p className="text-[12px] tabular-nums text-[#606060]">
-                                {formatSmallestUnits(
-                                  holding.quantity,
-                                  stock.decimals,
-                                )}{" "}
-                                {stock.symbol}
-                              </p>
-                            </div>
+                            <Link
+                              to={`/trade/${stock.symbol}`}
+                              className="flex flex-1 items-center gap-3"
+                            >
+                              <CoinAvatar symbol={stock.symbol} icon={stock.icon} />
+                              <div className="flex flex-1 flex-col">
+                                <span className="text-[15px] font-medium text-[#171717]">
+                                  {stock.name}
+                                </span>
+                                <span className="text-[13px] text-[#606060]">
+                                  {stock.symbol}/USD · {formatCents(stock.price)}
+                                </span>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-[15px] font-medium tabular-nums text-[#171717]">
+                                  {formatCents(
+                                    BigInt(holding.value) +
+                                      BigInt(holding.lockedValue ?? "0"),
+                                  )}
+                                </p>
+                                <p className="text-[12px] tabular-nums text-[#606060]">
+                                  {formatSmallestUnits(
+                                    holding.quantity,
+                                    stock.decimals,
+                                  )}{" "}
+                                  {stock.symbol}
+                                  {BigInt(holding.lockedQuantity ?? "0") > 0n && (
+                                    <span>
+                                      {" "}
+                                      ·{" "}
+                                      {formatSmallestUnits(
+                                        holding.lockedQuantity,
+                                        stock.decimals,
+                                      )}{" "}
+                                      locked
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                            </Link>
                             <button
                               type="button"
                               onClick={() => handleQuickAddCoin(stock.symbol)}

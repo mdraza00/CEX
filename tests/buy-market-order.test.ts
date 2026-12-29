@@ -272,6 +272,10 @@ async function main() {
     const u = await createTestUser("val", ids);
     await ensureDbWallet(u.id, 100_000);
 
+    // BMO-VAL-05: lowercase side/type normalized cleanly
+    const valS0 = await createTestUser("val_s0", ids);
+    await ensureDbWallet(valS0.id, 0);
+    await seedSellOrder({ userId: valS0.id, symbol: "SOL", priceCents: 1000n, quantity: UNIT });
     const cases: Array<[string, string, Record<string, unknown>, number]> = [
       ["BMO-VAL-01a", "Missing quantity -> 400", { type: "MARKET", side: "BUY", symbol: "SOL" }, 400],
       ["BMO-VAL-01b", "Zero quantity -> 400", { type: "MARKET", side: "BUY", symbol: "SOL", quantity: "0" }, 400],
@@ -752,18 +756,32 @@ async function main() {
     await ensureDbWallet(buyer.id, 10_000);
     await seedSellOrder({ userId: seller.id, symbol: "SOL", priceCents: 10_000n, quantity: UNIT });
 
+    const feeBeforeUser = await User.where({ email: "fees@platform.internal" }).first();
+    const feeBeforeUsd = feeBeforeUser ? BigInt((await getDbWallet(feeBeforeUser.id))?.balance ?? 0) : 0n;
+    const feeBeforeSol = feeBeforeUser ? ((await getDbHolding(feeBeforeUser.id, "SOL"))?.quantity ?? 0n) : 0n;
+
     const r = await placeMarketBuy(buyer.cookie, "SOL", UNIT.toString());
     const feeAccount = await User.where({ email: "fees@platform.internal" }).first();
+    const feeAfterUsd = feeAccount ? BigInt((await getDbWallet(feeAccount.id))?.balance ?? 0) : 0n;
+    const feeAfterSol = feeAccount ? ((await getDbHolding(feeAccount.id, "SOL"))?.quantity ?? 0n) : 0n;
+    const feeDeltaUsd = feeAfterUsd - feeBeforeUsd;
+    const feeDeltaSol = feeAfterSol - feeBeforeSol;
+
     const wB = await getDbWallet(buyer.id);
     const wS = await getDbWallet(seller.id);
     const hB = await getDbHolding(buyer.id, "SOL");
-    const usdConserved = (wB?.balance ?? 0) + (wS?.balance ?? 0) === 10_000;
-    const coinConserved = (hB?.quantity ?? 0n) === UNIT;
+    const totalUsd = BigInt(wB?.balance ?? 0) + BigInt(wS?.balance ?? 0) + feeDeltaUsd;
+    const totalCoin = (hB?.quantity ?? 0n) + feeDeltaSol;
     record(
       "BMO-EDGE-08",
       "Platform fee account credited (zero-sum USD & coin conservation per docs/trade-api.md)",
-      r.status === 201 && feeAccount !== null && usdConserved && coinConserved,
-      `status=${r.status} feeAccount=${feeAccount ? "exists" : "MISSING"} usdSum=${(wB?.balance ?? 0) + (wS?.balance ?? 0)} (exp 10000, lost ${10_000 - ((wB?.balance ?? 0) + (wS?.balance ?? 0))}c) coinSum=${hB?.quantity} (exp ${UNIT}, lost ${UNIT - (hB?.quantity ?? 0n)})`,
+      r.status === 201 &&
+        feeAccount !== null &&
+        feeDeltaUsd === 8n &&
+        feeDeltaSol === 100_000n &&
+        totalUsd === 10_000n &&
+        totalCoin === UNIT,
+      `status=${r.status} feeAccount=${feeAccount ? "exists" : "MISSING"} feeDeltaUsd=${feeDeltaUsd} feeDeltaSol=${feeDeltaSol} totalUsd=${totalUsd} totalCoin=${totalCoin}`,
     );
   });
 

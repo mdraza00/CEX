@@ -3,9 +3,12 @@ import { Wallet, Stock, db } from "../prisma/db";
 import { depositInWalletSchema } from "../schema";
 import z from "zod";
 
+export const PLATFORM_FEE_EMAIL = "fees@platform.internal";
+
 function holdingFormatter(holding: {
   id: number;
   quantity: bigint;
+  lockedQuantity: bigint;
   Stock: {
     symbol: string;
     decimals: number;
@@ -19,10 +22,13 @@ function holdingFormatter(holding: {
   const price = BigInt(holding.Stock?.price ?? 0);
   const scale = 10n ** BigInt(decimals);
   const valueCents = (holding.quantity * price) / scale;
+  const lockedValueCents = (holding.lockedQuantity * price) / scale;
   return {
     ...holding,
     quantity: holding.quantity.toString(),
+    lockedQuantity: holding.lockedQuantity.toString(),
     value: valueCents.toString(),
+    lockedValue: lockedValueCents.toString(),
   };
 }
 
@@ -33,6 +39,43 @@ export async function ensureWallet(userId: number) {
       .affectedCount()
       .build(),
   );
+}
+
+/**
+ * Ensures the system platform fee account and its USD wallet exist.
+ * Password is a non-login random hash marker so nobody can sign in as it.
+ */
+export async function ensurePlatformFeeAccount(): Promise<{
+  userId: number;
+  walletId: number;
+}> {
+  await db.execute(
+    db.raw
+      .sql`INSERT INTO "User" ("email", "name", "password", "updatedAt")
+          VALUES (${PLATFORM_FEE_EMAIL}, ${"Platform Fee Account"}, ${"!system-locked-account!"}, NOW())
+          ON CONFLICT ("email") DO NOTHING`
+      .affectedCount()
+      .build(),
+  );
+
+  const feeUser = await db.orm.public.User.where((u) =>
+    u.email.eq(PLATFORM_FEE_EMAIL),
+  )
+    .select("id")
+    .first();
+  if (!feeUser) {
+    throw new Error("Failed to ensure platform fee user");
+  }
+
+  await ensureWallet(feeUser.id);
+  const feeWallet = await Wallet.where((w) => w.userId.eq(feeUser.id))
+    .select("id")
+    .first();
+  if (!feeWallet) {
+    throw new Error("Failed to ensure platform fee wallet");
+  }
+
+  return { userId: feeUser.id, walletId: feeWallet.id };
 }
 
 async function getUserWallet(userId: number) {
@@ -46,9 +89,9 @@ async function getUserWallet(userId: number) {
           .include("Stock", (stk) =>
             stk.select("id", "name", "icon", "symbol", "price", "decimals"),
           )
-          .select("id", "quantity"),
+          .select("id", "quantity", "lockedQuantity"),
       )
-      .select("balance")
+      .select("balance", "lockedBalance")
       .first();
     if (rawWallet) {
       wallet = {
@@ -75,9 +118,9 @@ export async function getMyWallet(req: Request, res: Response) {
           .include("Stock", (stk) =>
             stk.select("id", "name", "icon", "symbol", "price", "decimals"),
           )
-          .select("id", "quantity"),
+          .select("id", "quantity", "lockedQuantity"),
       )
-      .select("balance")
+      .select("balance", "lockedBalance")
       .first();
     if (rawWallet) {
       wallet = {

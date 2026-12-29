@@ -1,111 +1,70 @@
 import { useMemo, useState } from "react";
-import { formatCents } from "@/lib/units";
-
-export interface IBookLevel {
-  priceCents: number;
-  size: number; // preview display size
-  total: number; // cumulative size
-}
-
-export interface IRecentTrade {
-  id: number;
-  side: "buy" | "sell";
-  priceCents: number;
-  size: number;
-  time: string;
-}
-
-function hashSeed(input: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function createRng(seed: number): () => number {
-  let s = seed || 1;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 0x100000000;
-  };
-}
-
-function formatSize(n: number): string {
-  return n.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
+import { formatCents, formatSmallestUnits } from "@/lib/units";
+import type { IOrderBookLevel, IPublicTrade } from "@/types";
 
 interface OrderBookProps {
   symbol: string;
+  decimals: number;
   currentPriceCents: number;
+  bids: IOrderBookLevel[];
+  asks: IOrderBookLevel[];
+  trades: IPublicTrade[];
   onSelectPrice: (priceCents: number) => void;
 }
 
+type DisplayLevel = {
+  priceCents: number;
+  size: bigint;
+  total: bigint;
+};
+
 export function OrderBook({
   symbol,
+  decimals,
   currentPriceCents,
+  bids: rawBids,
+  asks: rawAsks,
+  trades,
   onSelectPrice,
 }: OrderBookProps) {
   const [tab, setTab] = useState<"book" | "trades">("book");
 
-  const { asks, bids, maxAskTotal, maxBidTotal, buyPct, trades } = useMemo(() => {
-    const rng = createRng(hashSeed(`${symbol}:${currentPriceCents}`));
-    const base = Math.max(currentPriceCents, 10);
-    const step = Math.max(1, Math.round(base * 0.001));
-    const levels = 9;
-
-    // Build asks from closest to spread outward, then reverse so lowest ask sits near mid price.
-    const rawAsks: IBookLevel[] = [];
-    let askCum = 0;
-    for (let i = 1; i <= levels; i++) {
-      const size = Number((12 + rng() * 240).toFixed(2));
-      askCum = Number((askCum + size).toFixed(2));
-      rawAsks.push({ priceCents: base + i * step, size, total: askCum });
+  const { asks, bids, maxAskTotal, maxBidTotal, buyPct } = useMemo(() => {
+    // rawAsks comes sorted lowest-first; display highest-first so best ask sits near spread.
+    const askSlice = rawAsks.slice(0, 9);
+    const askRows: DisplayLevel[] = [];
+    let askCum = 0n;
+    for (const lvl of askSlice) {
+      const sz = BigInt(lvl.quantity);
+      askCum += sz;
+      askRows.push({ priceCents: Number(lvl.price), size: sz, total: askCum });
     }
-    const asks = rawAsks.reverse();
+    const asks = askRows.reverse();
 
-    const bids: IBookLevel[] = [];
-    let bidCum = 0;
-    for (let i = 1; i <= levels; i++) {
-      const size = Number((12 + rng() * 240).toFixed(2));
-      bidCum = Number((bidCum + size).toFixed(2));
-      bids.push({ priceCents: Math.max(1, base - i * step), size, total: bidCum });
+    const bidSlice = rawBids.slice(0, 9);
+    const bidRows: DisplayLevel[] = [];
+    let bidCum = 0n;
+    for (const lvl of bidSlice) {
+      const sz = BigInt(lvl.quantity);
+      bidCum += sz;
+      bidRows.push({ priceCents: Number(lvl.price), size: sz, total: bidCum });
     }
 
     const totalVol = askCum + bidCum;
-    const buyPct = totalVol > 0 ? Math.round((bidCum / totalVol) * 100) : 50;
-
-    const trades: IRecentTrade[] = Array.from({ length: 14 }, (_, idx) => {
-      const side: "buy" | "sell" = rng() > 0.48 ? "buy" : "sell";
-      const offset = (Math.floor(rng() * 5) - 2) * step;
-      const d = new Date(Date.now() - idx * 42_000);
-      return {
-        id: idx + 1,
-        side,
-        priceCents: Math.max(1, base + offset),
-        size: Number((0.4 + rng() * 48).toFixed(2)),
-        time: d.toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false,
-        }),
-      };
-    });
+    const buyPct =
+      totalVol > 0n ? Number((bidCum * 100n) / totalVol) : 50;
 
     return {
       asks,
-      bids,
-      maxAskTotal: askCum || 1,
-      maxBidTotal: bidCum || 1,
+      bids: bidRows,
+      maxAskTotal: askCum > 0n ? askCum : 1n,
+      maxBidTotal: bidCum > 0n ? bidCum : 1n,
       buyPct,
-      trades,
     };
-  }, [symbol, currentPriceCents]);
+  }, [rawAsks, rawBids]);
+
+  const depthPct = (total: bigint, max: bigint) =>
+    Math.min(100, Number((total * 100n) / max));
 
   return (
     <section className="flex h-full flex-col overflow-hidden rounded-[16px] bg-[#FAFAFA] p-3">
@@ -133,8 +92,8 @@ export function OrderBook({
         >
           Trades
         </button>
-        <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
-          Preview
+        <span className="ml-auto rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+          Live
         </span>
       </div>
 
@@ -148,10 +107,13 @@ export function OrderBook({
           </div>
 
           {/* Asks (sells) */}
-          <div className="flex flex-col gap-px">
-            {asks.map((level) => {
-              const widthPct = Math.min(100, (level.total / maxAskTotal) * 100);
-              return (
+          <div className="flex min-h-[120px] flex-col justify-end gap-px">
+            {asks.length === 0 ? (
+              <p className="py-6 text-center text-[11px] text-[#8A8A8A]">
+                No sell orders
+              </p>
+            ) : (
+              asks.map((level) => (
                 <button
                   key={`ask-${level.priceCents}`}
                   type="button"
@@ -161,23 +123,23 @@ export function OrderBook({
                 >
                   <span
                     className="pointer-events-none absolute inset-y-0 right-0 bg-[#EA3943]/12"
-                    style={{ width: `${widthPct}%` }}
+                    style={{ width: `${depthPct(level.total, maxAskTotal)}%` }}
                   />
                   <span className="relative font-medium text-[#EA3943]">
                     {formatCents(level.priceCents)}
                   </span>
                   <span className="relative text-right text-[#171717]">
-                    {formatSize(level.size)}
+                    {formatSmallestUnits(level.size.toString(), decimals)}
                   </span>
                   <span className="relative text-right text-[#606060]">
-                    {formatSize(level.total)}
+                    {formatSmallestUnits(level.total.toString(), decimals)}
                   </span>
                 </button>
-              );
-            })}
+              ))
+            )}
           </div>
 
-          {/* Current / mid price */}
+          {/* Current / last price */}
           <button
             type="button"
             onClick={() => onSelectPrice(currentPriceCents)}
@@ -190,10 +152,13 @@ export function OrderBook({
           </button>
 
           {/* Bids (buys) */}
-          <div className="flex flex-col gap-px">
-            {bids.map((level) => {
-              const widthPct = Math.min(100, (level.total / maxBidTotal) * 100);
-              return (
+          <div className="flex min-h-[120px] flex-col gap-px">
+            {bids.length === 0 ? (
+              <p className="py-6 text-center text-[11px] text-[#8A8A8A]">
+                No buy orders
+              </p>
+            ) : (
+              bids.map((level) => (
                 <button
                   key={`bid-${level.priceCents}`}
                   type="button"
@@ -203,20 +168,20 @@ export function OrderBook({
                 >
                   <span
                     className="pointer-events-none absolute inset-y-0 right-0 bg-[#00A870]/12"
-                    style={{ width: `${widthPct}%` }}
+                    style={{ width: `${depthPct(level.total, maxBidTotal)}%` }}
                   />
                   <span className="relative font-medium text-[#00A870]">
                     {formatCents(level.priceCents)}
                   </span>
                   <span className="relative text-right text-[#171717]">
-                    {formatSize(level.size)}
+                    {formatSmallestUnits(level.size.toString(), decimals)}
                   </span>
                   <span className="relative text-right text-[#606060]">
-                    {formatSize(level.total)}
+                    {formatSmallestUnits(level.total.toString(), decimals)}
                   </span>
                 </button>
-              );
-            })}
+              ))
+            )}
           </div>
 
           {/* Bid / Ask pressure bar */}
@@ -241,30 +206,44 @@ export function OrderBook({
             <span className="text-right">Size ({symbol})</span>
             <span className="text-right">Time</span>
           </div>
-          <div className="flex flex-col gap-px overflow-y-auto">
-            {trades.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => onSelectPrice(t.priceCents)}
-                className="grid grid-cols-3 rounded px-1 py-[3px] text-left transition-colors hover:bg-black/4"
-              >
-                <span
-                  className={
-                    t.side === "buy"
-                      ? "font-medium text-[#00A870]"
-                      : "font-medium text-[#EA3943]"
-                  }
-                >
-                  {formatCents(t.priceCents)}
-                </span>
-                <span className="text-right text-[#171717]">
-                  {formatSize(t.size)}
-                </span>
-                <span className="text-right text-[#606060]">{t.time}</span>
-              </button>
-            ))}
-          </div>
+          {trades.length === 0 ? (
+            <p className="py-12 text-center text-[11px] text-[#8A8A8A]">
+              No trades yet
+            </p>
+          ) : (
+            <div className="flex flex-col gap-px overflow-y-auto">
+              {trades.map((t) => {
+                const time = new Date(t.createdAt).toLocaleTimeString("en-US", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  hour12: false,
+                });
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => onSelectPrice(Number(t.price))}
+                    className="grid grid-cols-3 rounded px-1 py-[3px] text-left transition-colors hover:bg-black/4"
+                  >
+                    <span
+                      className={
+                        t.side === "buy"
+                          ? "font-medium text-[#00A870]"
+                          : "font-medium text-[#EA3943]"
+                      }
+                    >
+                      {formatCents(t.price)}
+                    </span>
+                    <span className="text-right text-[#171717]">
+                      {formatSmallestUnits(t.quantity, decimals)}
+                    </span>
+                    <span className="text-right text-[#606060]">{time}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </section>

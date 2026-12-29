@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ChevronDown, Info } from "lucide-react";
-import { ApiRequestError, stocksApi, walletApi } from "@/api";
+import { CheckCircle2, ChevronDown } from "lucide-react";
+import {
+  ApiRequestError,
+  meApi,
+  ordersApi,
+  stocksApi,
+  walletApi,
+} from "@/api";
 import {
   BackpackLogo,
   ErrorIcon,
@@ -17,9 +23,18 @@ import {
   formatSmallestUnits,
 } from "@/lib/units";
 import { useAuthStore } from "@/store";
-import type { IStock, IWallet } from "@/types";
+import type {
+  ICandleResponseItem,
+  IMyOrderItem,
+  IMyTradeItem,
+  IOrderBookLevel,
+  IPublicTrade,
+  IStock,
+  IStockStats,
+  IWallet,
+} from "@/types";
 
-type OrderType = "limit" | "market";
+type OrderMode = "limit" | "market";
 type BottomTab = "balances" | "open_orders" | "fills" | "orders";
 
 const SLIDER_MARKS = [0, 25, 50, 75, 100];
@@ -56,7 +71,6 @@ function CoinAvatar({
   );
 }
 
-// Convert integer smallest units (e.g. "50000000", decimals=8) into plain editable input string ("0.5").
 function smallestUnitsToInput(raw: bigint, decimals: number): string {
   const clean = raw.toString().padStart(decimals + 1, "0");
   const splitAt = clean.length - decimals;
@@ -72,6 +86,19 @@ function centsToInput(cents: number): string {
   return `${dollars}.${rem}`;
 }
 
+function statusBadgeClass(status: string): string {
+  switch (status) {
+    case "filled":
+      return "bg-emerald-100 text-emerald-800";
+    case "partially_filled":
+      return "bg-amber-100 text-amber-800";
+    case "cancelled":
+      return "bg-neutral-200 text-neutral-600";
+    default:
+      return "bg-blue-100 text-blue-800";
+  }
+}
+
 export function Trade() {
   const { symbol: rawSymbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
@@ -80,28 +107,80 @@ export function Trade() {
 
   const [stocks, setStocks] = useState<IStock[]>([]);
   const [wallet, setWallet] = useState<IWallet | null>(null);
+  const [stats, setStats] = useState<IStockStats | null>(null);
+  const [bids, setBids] = useState<IOrderBookLevel[]>([]);
+  const [asks, setAsks] = useState<IOrderBookLevel[]>([]);
+  const [publicTrades, setPublicTrades] = useState<IPublicTrade[]>([]);
+  const [liveCandles, setLiveCandles] = useState<ICandleResponseItem[]>([]);
+  const [openOrders, setOpenOrders] = useState<IMyOrderItem[]>([]);
+  const [orderHistory, setOrderHistory] = useState<IMyOrderItem[]>([]);
+  const [fillHistory, setFillHistory] = useState<IMyTradeItem[]>([]);
+
   const [loadStatus, setLoadStatus] = useState<"loading" | "error" | "ready">("loading");
   const [loadError, setLoadError] = useState("Could not load market data");
 
   const [timeframe, setTimeframe] = useState<ChartTimeframe>("1D");
   const [side, setSide] = useState<"buy" | "sell">("buy");
-  const [orderType, setOrderType] = useState<OrderType>("limit");
+  const [orderType, setOrderType] = useState<OrderMode>("limit");
   const [priceInput, setPriceInput] = useState("");
   const [quantityInput, setQuantityInput] = useState("");
   const [sliderPct, setSliderPct] = useState(0);
   const [bottomTab, setBottomTab] = useState<BottomTab>("balances");
-  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+
+  const activeSymbol = (rawSymbol ?? stocks[0]?.symbol ?? "SOL").toUpperCase();
+
+  const refreshMarketAndAccount = useCallback(
+    async (symbolToLoad: string) => {
+      const [walletRes, detailRes, bookRes, tradesRes, candlesRes, openRes, allOrdersRes, myTradesRes] =
+        await Promise.all([
+          walletApi.get(),
+          stocksApi.detail(symbolToLoad).catch(() => null),
+          stocksApi.orderbook(symbolToLoad).catch(() => ({ symbol: symbolToLoad, bids: [], asks: [] })),
+          stocksApi.trades(symbolToLoad, 20).catch(() => ({ trades: [] })),
+          stocksApi.candles(symbolToLoad, timeframe).catch(() => ({ candles: [] })),
+          meApi.orders({ status: "open", symbol: symbolToLoad, pageSize: 50 }),
+          meApi.orders({ status: "history", symbol: symbolToLoad, pageSize: 50 }),
+          meApi.trades({ symbol: symbolToLoad, pageSize: 50 }),
+        ]);
+
+      setWallet(walletRes.wallet);
+      if (detailRes) {
+        setStats(detailRes.stats);
+        setStocks((prev) =>
+          prev.map((s) => (s.symbol === detailRes.stock.symbol ? detailRes.stock : s)),
+        );
+      } else {
+        setStats(null);
+      }
+      setBids(bookRes.bids);
+      setAsks(bookRes.asks);
+      setPublicTrades(tradesRes.trades);
+      setLiveCandles(candlesRes.candles);
+      setOpenOrders(openRes.orders);
+      setOrderHistory(allOrdersRes.orders);
+      setFillHistory(myTradesRes.trades);
+    },
+    [timeframe],
+  );
 
   const loadData = useCallback(async () => {
     setLoadStatus("loading");
     setLoadError("Could not load market data");
     try {
-      const [stocksRes, walletRes] = await Promise.all([
-        stocksApi.list(),
-        walletApi.get(),
-      ]);
+      const stocksRes = await stocksApi.list();
       setStocks(stocksRes.stocks);
-      setWallet(walletRes.wallet);
+      const target = rawSymbol
+        ? rawSymbol.toUpperCase()
+        : (stocksRes.stocks[0]?.symbol ?? "SOL");
+      const exists = stocksRes.stocks.some((s) => s.symbol.toUpperCase() === target);
+      if (exists) {
+        await refreshMarketAndAccount(target);
+      }
       setLoadStatus("ready");
     } catch (err) {
       setLoadError(
@@ -109,11 +188,22 @@ export function Trade() {
       );
       setLoadStatus("error");
     }
-  }, []);
+  }, [rawSymbol, refreshMarketAndAccount]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Poll live price, order book, trades, and balances every 5 seconds.
+  useEffect(() => {
+    if (loadStatus !== "ready") return;
+    const exists = stocks.some((s) => s.symbol.toUpperCase() === activeSymbol);
+    if (!exists) return;
+    const timer = window.setInterval(() => {
+      refreshMarketAndAccount(activeSymbol).catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [loadStatus, stocks, activeSymbol, refreshMarketAndAccount]);
 
   const activeCoin = useMemo(() => {
     if (!rawSymbol) return stocks[0] ?? null;
@@ -121,17 +211,18 @@ export function Trade() {
     return stocks.find((s) => s.symbol.toUpperCase() === upper) ?? null;
   }, [stocks, rawSymbol]);
 
-  // Reset form state when switching coins and prefill Limit Price with current price.
   useEffect(() => {
     setQuantityInput("");
     setSliderPct(0);
-    setPreviewNotice(null);
+    setSubmitError(null);
+    setSubmitSuccess(null);
     if (activeCoin) {
       setPriceInput(centsToInput(activeCoin.price));
     }
-  }, [activeCoin?.symbol, activeCoin?.price]);
+  }, [activeCoin?.symbol]);
 
   const usdBalanceCents = BigInt(wallet?.balance ?? 0);
+  const usdLockedCents = BigInt(wallet?.lockedBalance ?? 0);
 
   const activeHoldingUnits = useMemo(() => {
     if (!activeCoin || !wallet) return 0n;
@@ -139,7 +230,6 @@ export function Trade() {
     return match ? BigInt(match.quantity) : 0n;
   }, [activeCoin, wallet]);
 
-  // Effective price in cents used for Limit (user's input) or Market (current coin price).
   const parsedLimitPrice = useMemo(() => {
     if (orderType !== "limit" || !priceInput.trim()) return null;
     return dollarsToCents(priceInput);
@@ -147,28 +237,20 @@ export function Trade() {
 
   const effectivePriceCents = useMemo(() => {
     if (!activeCoin) return 0;
-    if (orderType === "market") return activeCoin.price;
+    if (orderType === "market") {
+      if (side === "buy" && asks[0]) return Number(asks[0].price);
+      if (side === "sell" && bids[0]) return Number(bids[0].price);
+      return activeCoin.price;
+    }
     return parsedLimitPrice?.ok ? parsedLimitPrice.value : 0;
-  }, [activeCoin, orderType, parsedLimitPrice]);
+  }, [activeCoin, orderType, side, asks, bids, parsedLimitPrice]);
 
-  // Max coin quantity (in smallest units) the user can buy or sell at effectivePriceCents.
   const maxUnits = useMemo(() => {
     if (!activeCoin) return 0n;
     if (side === "sell") return activeHoldingUnits;
     if (effectivePriceCents <= 0) return 0n;
     return (usdBalanceCents * 10n ** BigInt(activeCoin.decimals)) / BigInt(effectivePriceCents);
   }, [activeCoin, side, activeHoldingUnits, usdBalanceCents, effectivePriceCents]);
-
-  // Preview 24h stats derived deterministically from current price until GET /api/stocks/:symbol is built.
-  const stats = useMemo(() => {
-    if (!activeCoin) return null;
-    const p = activeCoin.price;
-    const change = Math.round(p * -0.0124);
-    const high24h = Math.round(p * 1.036);
-    const low24h = Math.round(p * 0.968);
-    const volume24h = p * 3490;
-    return { change, changePercent: -1.24, high24h, low24h, volume24h };
-  }, [activeCoin]);
 
   const parsedQty = useMemo(() => {
     if (!activeCoin || !quantityInput.trim()) return null;
@@ -220,7 +302,8 @@ export function Trade() {
   ]);
 
   const canSubmit = Boolean(
-    activeCoin &&
+    !submitting &&
+      activeCoin &&
       effectivePriceCents > 0 &&
       parsedQty?.ok &&
       !validationError &&
@@ -233,13 +316,15 @@ export function Trade() {
     setSide(nextSide);
     setQuantityInput("");
     setSliderPct(0);
-    setPreviewNotice(null);
+    setSubmitError(null);
+    setSubmitSuccess(null);
   }
 
-  function handleOrderTypeChange(nextType: OrderType) {
+  function handleOrderTypeChange(nextType: OrderMode) {
     setOrderType(nextType);
     setSliderPct(0);
-    setPreviewNotice(null);
+    setSubmitError(null);
+    setSubmitSuccess(null);
     if (nextType === "limit" && activeCoin && !priceInput.trim()) {
       setPriceInput(centsToInput(activeCoin.price));
     }
@@ -249,12 +334,14 @@ export function Trade() {
     setOrderType("limit");
     setPriceInput(centsToInput(priceCents));
     setSliderPct(0);
-    setPreviewNotice(null);
+    setSubmitError(null);
+    setSubmitSuccess(null);
   }
 
   function handleSliderChange(pct: number) {
     setSliderPct(pct);
-    setPreviewNotice(null);
+    setSubmitError(null);
+    setSubmitSuccess(null);
     if (!activeCoin || pct === 0 || maxUnits === 0n) {
       setQuantityInput("");
       return;
@@ -267,19 +354,74 @@ export function Trade() {
     setQuantityInput(smallestUnitsToInput(targetUnits, activeCoin.decimals));
   }
 
-  function handleOrderSubmit(e: FormEvent) {
+  async function handleOrderSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!activeCoin || !parsedQty?.ok || validationError || effectivePriceCents <= 0) {
-      return;
+    if (!canSubmit || !activeCoin || !parsedQty?.ok) return;
+
+    setSubmitting(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    try {
+      const payload =
+        orderType === "limit"
+          ? {
+              type: "LIMIT" as const,
+              side: side === "buy" ? ("BUY" as const) : ("SELL" as const),
+              symbol: activeCoin.symbol,
+              price: String(effectivePriceCents),
+              quantity: parsedQty.value,
+            }
+          : {
+              type: "MARKET" as const,
+              side: side === "buy" ? ("BUY" as const) : ("SELL" as const),
+              symbol: activeCoin.symbol,
+              quantity: parsedQty.value,
+            };
+
+      const res = await ordersApi.place(payload);
+      const statusLabel = res.order.status.replace("_", " ");
+      setSubmitSuccess(
+        `${res.message}: ${res.order.side.toUpperCase()} ${formatSmallestUnits(res.order.quantity, activeCoin.decimals)} ${activeCoin.symbol} (${statusLabel}).`,
+      );
+      setQuantityInput("");
+      setSliderPct(0);
+      await refreshMarketAndAccount(activeCoin.symbol);
+    } catch (err) {
+      setSubmitError(
+        err instanceof ApiRequestError ? err.message : "Could not place order",
+      );
+    } finally {
+      setSubmitting(false);
     }
-    const label =
-      orderType === "limit"
-        ? `LIMIT ${side.toUpperCase()} @ ${formatCents(effectivePriceCents)}`
-        : `MARKET ${side.toUpperCase()}`;
-    setPreviewNotice(
-      `UI preview: ${label} · ${formatSmallestUnits(parsedQty.value, activeCoin.decimals)} ${activeCoin.symbol} (~${formatCents(orderValueCents)}). Build POST /api/orders to execute live.`,
-    );
   }
+
+  async function handleCancelOrder(orderId: number) {
+    if (!activeCoin || cancellingId !== null) return;
+    setCancellingId(orderId);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+    try {
+      await ordersApi.cancel(orderId);
+      setSubmitSuccess(`Order #${orderId} cancelled and remaining funds unlocked.`);
+      await refreshMarketAndAccount(activeCoin.symbol);
+    } catch (err) {
+      setSubmitError(
+        err instanceof ApiRequestError ? err.message : "Could not cancel order",
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
+  const displayStats = stats ?? {
+    change: 0,
+    changePercent: 0,
+    high24h: activeCoin?.price ?? 0,
+    low24h: activeCoin?.price ?? 0,
+    volume24h: "0",
+  };
+  const isUp = displayStats.change >= 0;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F2F2F2] text-[#171717]">
@@ -307,6 +449,12 @@ export function Trade() {
               className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#606060] transition-colors hover:bg-black/5 hover:text-[#171717]"
             >
               Wallet
+            </Link>
+            <Link
+              to="/history"
+              className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#606060] transition-colors hover:bg-black/5 hover:text-[#171717]"
+            >
+              History
             </Link>
           </nav>
         </div>
@@ -369,11 +517,10 @@ export function Trade() {
           </section>
         )}
 
-        {loadStatus === "ready" && activeCoin && stats && (
+        {loadStatus === "ready" && activeCoin && (
           <>
             {/* Market Header */}
             <section className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-[16px] bg-[#FAFAFA] px-5 py-3.5">
-              {/* Pair selector */}
               <div className="relative flex items-center gap-2.5">
                 <CoinAvatar symbol={activeCoin.symbol} icon={activeCoin.icon} />
                 <div className="relative flex items-center">
@@ -393,47 +540,54 @@ export function Trade() {
                 </div>
               </div>
 
-              {/* Price */}
-              <div className="text-xl font-semibold tabular-nums text-[#EA3943]">
+              <div
+                className={`text-xl font-semibold tabular-nums ${
+                  isUp ? "text-[#00A870]" : "text-[#EA3943]"
+                }`}
+              >
                 {formatCents(activeCoin.price)}
               </div>
 
-              {/* 24h stats (preview values) */}
               <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-xs">
                 <div>
                   <p className="text-[#606060]">24H Change</p>
-                  <p className="mt-0.5 font-medium tabular-nums text-[#EA3943]">
-                    {formatCents(stats.change)} {stats.changePercent.toFixed(2)}%
+                  <p
+                    className={`mt-0.5 font-medium tabular-nums ${
+                      isUp ? "text-[#00A870]" : "text-[#EA3943]"
+                    }`}
+                  >
+                    {isUp ? "+" : ""}
+                    {formatCents(displayStats.change)} {isUp ? "+" : ""}
+                    {displayStats.changePercent.toFixed(2)}%
                   </p>
                 </div>
                 <div>
                   <p className="text-[#606060]">24H High</p>
                   <p className="mt-0.5 font-medium tabular-nums text-[#171717]">
-                    {formatCents(stats.high24h)}
+                    {formatCents(displayStats.high24h)}
                   </p>
                 </div>
                 <div>
                   <p className="text-[#606060]">24H Low</p>
                   <p className="mt-0.5 font-medium tabular-nums text-[#171717]">
-                    {formatCents(stats.low24h)}
+                    {formatCents(displayStats.low24h)}
                   </p>
                 </div>
                 <div>
                   <p className="text-[#606060]">24H Volume (USD)</p>
                   <p className="mt-0.5 font-medium tabular-nums text-[#171717]">
-                    {formatCents(stats.volume24h)}
+                    {formatCents(displayStats.volume24h)}
                   </p>
                 </div>
               </div>
 
-              <span className="ml-auto rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800">
-                Preview book, stats &amp; orders
+              <span className="ml-auto rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
+                Live · 5s refresh
               </span>
             </section>
 
             {/* Main row: Chart + Order Book + Buy/Sell Panel */}
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-              {/* Chart Card */}
               <section className="overflow-hidden rounded-[16px] bg-[#FAFAFA] lg:col-span-6 xl:col-span-7">
                 <div className="flex items-center gap-2 border-b border-[#EFEFEF] px-4 py-2.5">
                   <span className="rounded-lg bg-[#171717]/8 px-3 py-1.5 text-xs font-semibold text-[#171717]">
@@ -445,24 +599,25 @@ export function Trade() {
                 </div>
                 <TradeChart
                   symbol={activeCoin.symbol}
-                  currentPriceCents={activeCoin.price}
                   timeframe={timeframe}
                   onTimeframeChange={setTimeframe}
+                  candles={liveCandles}
                 />
               </section>
 
-              {/* Order Book / Recent Trades */}
               <div className="lg:col-span-3 xl:col-span-2">
                 <OrderBook
                   symbol={activeCoin.symbol}
+                  decimals={activeCoin.decimals}
                   currentPriceCents={activeCoin.price}
+                  bids={bids}
+                  asks={asks}
+                  trades={publicTrades}
                   onSelectPrice={handleSelectBookPrice}
                 />
               </div>
 
-              {/* Buy / Sell Panel */}
               <section className="flex flex-col rounded-[16px] bg-[#FAFAFA] p-4 lg:col-span-3">
-                {/* Buy / Sell toggle */}
                 <div className="grid grid-cols-2 rounded-xl bg-[#ECECEC] p-1">
                   <button
                     type="button"
@@ -488,7 +643,6 @@ export function Trade() {
                   </button>
                 </div>
 
-                {/* Limit / Market toggle */}
                 <div className="mt-3 grid grid-cols-2 rounded-xl bg-[#ECECEC] p-1">
                   <button
                     type="button"
@@ -514,7 +668,6 @@ export function Trade() {
                   </button>
                 </div>
 
-                {/* Available Balance */}
                 <div className="mt-4 flex items-center justify-between text-xs">
                   <span className="text-[#606060]">Available</span>
                   <span className="font-semibold tabular-nums text-[#171717]">
@@ -529,14 +682,13 @@ export function Trade() {
                   className="mt-4 flex flex-1 flex-col gap-3.5"
                   noValidate
                 >
-                  {/* Price input (editable for Limit, read-only for Market) */}
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="trade-price"
                         className="text-xs font-medium text-[#606060]"
                       >
-                        {orderType === "limit" ? "Price" : "Market Price"}
+                        {orderType === "limit" ? "Price" : "Est. Market Price"}
                       </label>
                       {orderType === "limit" && (
                         <button
@@ -544,11 +696,11 @@ export function Trade() {
                           onClick={() => {
                             setPriceInput(centsToInput(activeCoin.price));
                             setSliderPct(0);
-                            setPreviewNotice(null);
+                            setSubmitError(null);
                           }}
                           className="text-[11px] font-medium text-[#2563EB] hover:underline"
                         >
-                          Mid
+                          Last
                         </button>
                       )}
                     </div>
@@ -565,7 +717,7 @@ export function Trade() {
                           onChange={(e) => {
                             setPriceInput(e.target.value);
                             setSliderPct(0);
-                            setPreviewNotice(null);
+                            setSubmitError(null);
                           }}
                           className="h-11 w-full rounded-xl border border-[#E0E0E0] bg-white pl-3.5 pr-12 text-sm font-medium tabular-nums text-[#171717] outline-none transition-colors focus:border-[#171717]"
                         />
@@ -576,14 +728,13 @@ export function Trade() {
                     ) : (
                       <div className="flex h-11 items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#F4F4F4] px-3.5">
                         <span className="text-sm font-medium tabular-nums text-[#171717]">
-                          {formatCents(activeCoin.price)}
+                          {formatCents(effectivePriceCents)}
                         </span>
                         <span className="text-xs font-medium text-[#606060]">USD</span>
                       </div>
                     )}
                   </div>
 
-                  {/* Quantity input */}
                   <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="trade-quantity"
@@ -602,7 +753,7 @@ export function Trade() {
                         onChange={(e) => {
                           setQuantityInput(e.target.value);
                           setSliderPct(0);
-                          setPreviewNotice(null);
+                          setSubmitError(null);
                         }}
                         className="h-11 w-full rounded-xl border border-[#E0E0E0] bg-white pl-3.5 pr-12 text-sm font-medium tabular-nums text-[#171717] outline-none transition-colors focus:border-[#171717]"
                       />
@@ -616,7 +767,6 @@ export function Trade() {
                     </div>
                   </div>
 
-                  {/* 0 - 100% Slider */}
                   <div className="flex flex-col gap-1.5">
                     <input
                       type="range"
@@ -648,7 +798,6 @@ export function Trade() {
                     </div>
                   </div>
 
-                  {/* Read-only Order Value */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-medium text-[#606060]">
                       Order Value
@@ -671,13 +820,23 @@ export function Trade() {
                     </div>
                   )}
 
-                  {previewNotice && (
+                  {submitError && (
+                    <div
+                      role="alert"
+                      className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700"
+                    >
+                      <ErrorIcon />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  {submitSuccess && (
                     <div
                       role="status"
-                      className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                      className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
                     >
-                      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>{previewNotice}</span>
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>{submitSuccess}</span>
                     </div>
                   )}
 
@@ -689,22 +848,24 @@ export function Trade() {
                         side === "buy" ? "bg-[#059669]" : "bg-[#DC2626]"
                       }`}
                     >
-                      {side === "buy"
-                        ? `${orderType === "limit" ? "Place Limit Buy" : "Buy"} ${activeCoin.symbol}`
-                        : `${orderType === "limit" ? "Place Limit Sell" : "Sell"} ${activeCoin.symbol}`}
+                      {submitting
+                        ? "Placing order..."
+                        : side === "buy"
+                          ? `${orderType === "limit" ? "Place Limit Buy" : "Buy"} ${activeCoin.symbol}`
+                          : `${orderType === "limit" ? "Place Limit Sell" : "Sell"} ${activeCoin.symbol}`}
                     </button>
                   </div>
                 </form>
               </section>
             </div>
 
-            {/* Bottom Tabs: Balances / Open Orders / Fill History / Order History */}
+            {/* Bottom Tabs */}
             <section className="rounded-[16px] bg-[#FAFAFA] p-4">
               <div className="flex flex-wrap items-center gap-1 border-b border-[#EFEFEF] pb-3">
                 {(
                   [
                     ["balances", "Balances"],
-                    ["open_orders", "Open Orders"],
+                    ["open_orders", `Open Orders (${openOrders.length})`],
                     ["fills", "Fill History"],
                     ["orders", "Order History"],
                   ] as const
@@ -732,27 +893,26 @@ export function Trade() {
                         <th className="px-3 py-2">Asset</th>
                         <th className="px-3 py-2 text-right">Available</th>
                         <th className="px-3 py-2 text-right">Locked</th>
-                        <th className="px-3 py-2 text-right">Value (USD)</th>
+                        <th className="px-3 py-2 text-right">Total Value (USD)</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr className="border-t border-[#F0F0F0]">
-                        <td className="px-3 py-2.5 font-medium text-[#171717]">
-                          USD
-                        </td>
+                        <td className="px-3 py-2.5 font-medium text-[#171717]">USD</td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-[#171717]">
                           {formatCents(usdBalanceCents)}
                         </td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-[#606060]">
-                          $0.00
+                          {formatCents(usdLockedCents)}
                         </td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-[#606060]">
-                          {formatCents(usdBalanceCents)}
+                          {formatCents(usdBalanceCents + usdLockedCents)}
                         </td>
                       </tr>
                       {(wallet?.Holding ?? []).map((h) => {
                         const stock = h.Stock;
                         if (!stock) return null;
+                        const totalVal = BigInt(h.value) + BigInt(h.lockedValue ?? "0");
                         return (
                           <tr key={h.id} className="border-t border-[#F0F0F0]">
                             <td className="px-3 py-2.5">
@@ -772,10 +932,10 @@ export function Trade() {
                               {formatSmallestUnits(h.quantity, stock.decimals)}
                             </td>
                             <td className="px-3 py-2.5 text-right tabular-nums text-[#606060]">
-                              0
+                              {formatSmallestUnits(h.lockedQuantity ?? "0", stock.decimals)}
                             </td>
                             <td className="px-3 py-2.5 text-right tabular-nums text-[#606060]">
-                              {formatCents(h.value)}
+                              {formatCents(totalVal)}
                             </td>
                           </tr>
                         );
@@ -785,23 +945,178 @@ export function Trade() {
                 </div>
               )}
 
-              {bottomTab === "open_orders" && (
-                <p className="py-10 text-center text-sm text-[#606060]">
-                  No open orders
-                </p>
-              )}
+              {bottomTab === "open_orders" &&
+                (openOrders.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-[#606060]">
+                    No open orders
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto pt-2">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="text-xs font-medium text-[#606060]">
+                          <th className="px-3 py-2">Side</th>
+                          <th className="px-3 py-2">Type</th>
+                          <th className="px-3 py-2 text-right">Price</th>
+                          <th className="px-3 py-2 text-right">Quantity</th>
+                          <th className="px-3 py-2 text-right">Filled</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-3 py-2 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {openOrders.map((o) => (
+                          <tr key={o.id} className="border-t border-[#F0F0F0]">
+                            <td
+                              className={`px-3 py-2.5 font-medium uppercase ${
+                                o.side === "buy" ? "text-[#059669]" : "text-[#DC2626]"
+                              }`}
+                            >
+                              {o.side}
+                            </td>
+                            <td className="px-3 py-2.5 uppercase text-[#606060]">{o.type}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {o.price !== null ? formatCents(o.price) : "Market"}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {formatSmallestUnits(o.quantity, o.decimals)} {o.symbol}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums text-[#606060]">
+                              {formatSmallestUnits(o.filledQuantity, o.decimals)}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadgeClass(o.status)}`}
+                              >
+                                {o.status.replace("_", " ")}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <button
+                                type="button"
+                                disabled={cancellingId === o.id}
+                                onClick={() => handleCancelOrder(o.id)}
+                                className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
+                              >
+                                {cancellingId === o.id ? "Cancelling..." : "Cancel"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
 
-              {bottomTab === "fills" && (
-                <p className="py-10 text-center text-sm text-[#606060]">
-                  No fills yet
-                </p>
-              )}
+              {bottomTab === "fills" &&
+                (fillHistory.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-[#606060]">
+                    No fills yet
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto pt-2">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="text-xs font-medium text-[#606060]">
+                          <th className="px-3 py-2">Side</th>
+                          <th className="px-3 py-2">Role</th>
+                          <th className="px-3 py-2 text-right">Price</th>
+                          <th className="px-3 py-2 text-right">Quantity</th>
+                          <th className="px-3 py-2 text-right">Total</th>
+                          <th className="px-3 py-2 text-right">Fee</th>
+                          <th className="px-3 py-2 text-right">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fillHistory.map((f) => (
+                          <tr key={f.id} className="border-t border-[#F0F0F0]">
+                            <td
+                              className={`px-3 py-2.5 font-medium uppercase ${
+                                f.side === "buy" ? "text-[#059669]" : "text-[#DC2626]"
+                              }`}
+                            >
+                              {f.side}
+                            </td>
+                            <td className="px-3 py-2.5 capitalize text-[#606060]">{f.role}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {formatCents(f.price)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {formatSmallestUnits(f.quantity, f.decimals)} {f.symbol}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {formatCents(f.total)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums text-[#606060]">
+                              {f.feeAsset === "USD"
+                                ? formatCents(f.fee)
+                                : `${formatSmallestUnits(f.fee, f.decimals)} ${f.feeAsset}`}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-xs text-[#606060]">
+                              {new Date(f.createdAt).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
 
-              {bottomTab === "orders" && (
-                <p className="py-10 text-center text-sm text-[#606060]">
-                  No orders yet
-                </p>
-              )}
+              {bottomTab === "orders" &&
+                (orderHistory.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-[#606060]">
+                    No orders yet
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto pt-2">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="text-xs font-medium text-[#606060]">
+                          <th className="px-3 py-2">Side</th>
+                          <th className="px-3 py-2">Type</th>
+                          <th className="px-3 py-2 text-right">Price</th>
+                          <th className="px-3 py-2 text-right">Quantity</th>
+                          <th className="px-3 py-2 text-right">Filled</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-3 py-2 text-right">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orderHistory.map((o) => (
+                          <tr key={o.id} className="border-t border-[#F0F0F0]">
+                            <td
+                              className={`px-3 py-2.5 font-medium uppercase ${
+                                o.side === "buy" ? "text-[#059669]" : "text-[#DC2626]"
+                              }`}
+                            >
+                              {o.side}
+                            </td>
+                            <td className="px-3 py-2.5 uppercase text-[#606060]">{o.type}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {o.price !== null ? formatCents(o.price) : "Market"}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {formatSmallestUnits(o.quantity, o.decimals)} {o.symbol}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums text-[#606060]">
+                              {formatSmallestUnits(o.filledQuantity, o.decimals)}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadgeClass(o.status)}`}
+                              >
+                                {o.status.replace("_", " ")}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-xs text-[#606060]">
+                              {new Date(o.createdAt).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
             </section>
           </>
         )}

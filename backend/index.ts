@@ -5,6 +5,7 @@ import cors from "cors";
 import { env } from "./src/env";
 import {
   authRouter,
+  meRouter,
   orderRouter,
   stockRouter,
   walletRouter,
@@ -29,6 +30,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/stocks", stockRouter);
 app.use("/api/wallet", walletRouter);
 app.use("/api/orders", orderRouter);
+app.use("/api/me", meRouter);
 
 app.listen(PORT, () => {
   console.log(`🚀🚀 Server is running on port ${PORT} 🚀🚀`);
