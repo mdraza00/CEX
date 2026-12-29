@@ -11,4 +11,4 @@ export const db = postgres({
   url: process.env["DATABASE_URL"]!,
 });
 
-export const { User, Stock, Wallet, Holding } = db.orm.public;
+export const { User, Stock, Wallet, Holding, Order, OrderFill } = db.orm.public;

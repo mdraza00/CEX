@@ -26,7 +26,7 @@ function holdingFormatter(holding: {
   };
 }
 
-async function ensureWallet(userId: number) {
+export async function ensureWallet(userId: number) {
   await db.execute(
     db.raw
       .sql`INSERT INTO "Wallet" ("userId","updatedAt") VALUES (${userId},NOW()) ON CONFLICT ("userId") DO NOTHING`

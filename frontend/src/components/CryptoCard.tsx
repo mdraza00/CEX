@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { stocksApi } from "@/api";
 import type { IStock } from "@/types";
@@ -27,7 +28,10 @@ function SkeletonRow() {
 
 function CoinRow({ coin }: { coin: IStock }) {
   return (
-    <div className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-200 ease-in-out hover:bg-black/3">
+    <Link
+      to={`/trade/${coin.symbol}`}
+      className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-200 ease-in-out hover:bg-black/3"
+    >
       <img
         src={coin.icon}
         alt=""
@@ -42,7 +46,7 @@ function CoinRow({ coin }: { coin: IStock }) {
       <span className="text-[15px] font-medium text-[#171717]">
         {formatPrice(coin.price)}
       </span>
-    </div>
+    </Link>
   );
 }
 
@@ -99,12 +103,12 @@ export function CryptoCard() {
         ))}
 
       <div className="flex justify-center pt-3">
-        <button
-          type="button"
+        <Link
+          to={coins[0] ? `/trade/${coins[0].symbol}` : "/trade/SOL"}
           className="flex items-center gap-1 text-sm font-medium text-[#606060] hover:text-[#171717]"
         >
           Trade crypto <ChevronRight className="h-4 w-4" />
-        </button>
+        </Link>
       </div>
     </section>
   );

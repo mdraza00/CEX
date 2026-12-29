@@ -224,6 +224,12 @@ export function Wallet() {
               Home
             </Link>
             <Link
+              to="/trade/SOL"
+              className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#606060] transition-colors hover:bg-black/5 hover:text-[#171717]"
+            >
+              Trade
+            </Link>
+            <Link
               to="/wallet"
               className="rounded-full bg-[#171717]/8 px-3.5 py-1.5 text-sm font-medium text-[#171717]"
             >

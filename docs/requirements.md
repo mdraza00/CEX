@@ -19,12 +19,12 @@ A learning-grade centralized crypto exchange. Users sign up, see crypto prices, 
 ## 3. Scope
 
 ### In scope
-Sign up, log in, log out, Home crypto list, Trade page (market buy and sell), Portfolio, History, USD balance display.
+Sign up, log in, log out, Home crypto list, Wallet (add USD and coins), Trade page (market & limit buy/sell, order book, open orders), Portfolio, History, USD balance display.
 
 ### Out of scope (for now)
 - KYC and identity verification.
-- Limit, conditional and TWAP orders; Post Only and IOC options.
-- Order book, Depth, Margin and Market Info tabs.
+- Conditional and TWAP orders; Post Only and IOC options.
+- Depth, Margin and Market Info tabs.
 - Perps and leverage.
 - Lend, Rewards, Tools, Support, Settings, notifications.
 - Mobile layout.
@@ -80,15 +80,15 @@ Sign up, log in, log out, Home crypto list, Trade page (market buy and sell), Po
 |---|---|
 | FR-TRADE-01 | The header shows the coin, current price, 24h change (value and percent), 24h high, 24h low and 24h volume (USD). |
 | FR-TRADE-02 | A candlestick chart with a volume histogram shows price history. Timeframe buttons: 1D, 5D, 1M, 3M, 6M, 1Y, All. |
-| FR-TRADE-03 | The Buy/Sell panel has a Buy/Sell toggle, a quantity input, a 0 to 100% slider and a read-only Order Value (quantity x current price). |
-| FR-TRADE-04 | The panel shows the user's USD balance (buy) or coin holding (sell). |
-| FR-TRADE-05 | The slider sets quantity to a percentage of the maximum the user can buy or sell. |
-| FR-TRADE-06 | The submit button is disabled when quantity is 0, invalid, or exceeds the balance (buy) or holding (sell). A message explains why. |
-| FR-TRADE-07 | Orders are market orders and execute at the current price. |
+| FR-TRADE-03 | The Buy/Sell panel has a Buy/Sell toggle, a Limit/Market toggle, an editable price input (Limit only), a quantity input, a 0 to 100% slider and a read-only Order Value (quantity x price). |
+| FR-TRADE-04 | The panel shows the user's available USD balance (buy) or coin holding (sell). |
+| FR-TRADE-05 | The slider sets quantity to a percentage of the maximum the user can buy or sell at the selected order price. |
+| FR-TRADE-06 | The submit button is disabled when price/quantity is 0, invalid, or exceeds the available balance (buy) or holding (sell). A message explains why. |
+| FR-TRADE-07 | Market orders execute immediately against the book/price; Limit orders rest in the order book and lock required funds until filled or cancelled. |
 | FR-TRADE-08 | After a successful order the panel resets, balance and holdings update, and a success message appears. A failed order shows the server message. |
 | FR-TRADE-09 | The price and header refresh every 5 seconds. |
 | FR-TRADE-10 | An unknown symbol shows a "Market not found" state with a link back to Home. |
-| FR-TRADE-11 | Bottom tabs: Balances (USD and coin holdings), Fill History and Order History, each with an empty state. |
+| FR-TRADE-11 | Bottom tabs: Balances (available and locked USD/coin holdings), Open Orders, Fill History and Order History, each with an empty state. |
 
 ### 5.5 Portfolio
 | ID | Requirement |
@@ -157,5 +157,5 @@ Each step ends with a typecheck and a review before the next.
 - Deposit and withdraw flow and any limits.
 - Quantity precision for coins (whole numbers vs decimals).
 - How the backend produces 24h stats and candles.
-- Fees on trades (assumed none).
+- Fees on trades: Maker `8 bps` (`0.08%`), Taker `10 bps` (`0.10%`), deducted from the asset received (rounded up) and credited to a platform fee account.
 - Known auth differences to confirm: the frontend does not lowercase email (the backend does), and the signup page hides the general error when an email field error exists while login always shows it.

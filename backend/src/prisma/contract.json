@@ -8,6 +8,14 @@
       "model": "Holding",
       "namespace": "public"
     },
+    "Order": {
+      "model": "Order",
+      "namespace": "public"
+    },
+    "OrderFill": {
+      "model": "OrderFill",
+      "namespace": "public"
+    },
     "Stock": {
       "model": "Stock",
       "namespace": "public"
@@ -24,6 +32,68 @@
   "domain": {
     "namespaces": {
       "public": {
+        "enum": {
+          "OrderFillRole": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "MAKER",
+                "value": "maker"
+              },
+              {
+                "name": "TAKER",
+                "value": "taker"
+              }
+            ]
+          },
+          "OrderSide": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "BUY",
+                "value": "buy"
+              },
+              {
+                "name": "SELL",
+                "value": "sell"
+              }
+            ]
+          },
+          "OrderStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PENDING",
+                "value": "pending"
+              },
+              {
+                "name": "PARTIALLY_FILLED",
+                "value": "partially_filled"
+              },
+              {
+                "name": "FILLED",
+                "value": "filled"
+              },
+              {
+                "name": "CANCELLED",
+                "value": "cancelled"
+              }
+            ]
+          },
+          "OrderType": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "LIMIT",
+                "value": "limit"
+              },
+              {
+                "name": "MARKET",
+                "value": "market"
+              }
+            ]
+          }
+        },
         "models": {
           "Holding": {
             "fields": {
@@ -41,6 +111,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "lockedQuantity": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/unboundedint@1",
                   "kind": "scalar"
                 }
               },
@@ -77,6 +154,21 @@
               }
             },
             "relations": {
+              "Order": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "holdingId"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              },
               "Stock": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -118,6 +210,9 @@
                 "id": {
                   "column": "id"
                 },
+                "lockedQuantity": {
+                  "column": "lockedQuantity"
+                },
                 "quantity": {
                   "column": "quantity"
                 },
@@ -133,6 +228,355 @@
               },
               "namespaceId": "public",
               "table": "Holding"
+            }
+          },
+          "Order": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "filledQuantity": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/unboundedint@1",
+                  "kind": "scalar"
+                }
+              },
+              "holdingId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "price": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/unboundedint@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantity": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/unboundedint@1",
+                  "kind": "scalar"
+                }
+              },
+              "side": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "OrderSide",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "OrderStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "stockId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "type": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "OrderType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "Holding": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "holdingId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Holding",
+                  "namespace": "public"
+                }
+              },
+              "OrderFill": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "orderId"
+                  ]
+                },
+                "to": {
+                  "model": "OrderFill",
+                  "namespace": "public"
+                }
+              },
+              "Stock": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "stockId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Stock",
+                  "namespace": "public"
+                }
+              },
+              "User": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "filledQuantity": {
+                  "column": "filledQuantity"
+                },
+                "holdingId": {
+                  "column": "holdingId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "price": {
+                  "column": "price"
+                },
+                "quantity": {
+                  "column": "quantity"
+                },
+                "side": {
+                  "column": "side"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "stockId": {
+                  "column": "stockId"
+                },
+                "type": {
+                  "column": "type"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Order"
+            }
+          },
+          "OrderFill": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "fee": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/unboundedint@1",
+                  "kind": "scalar"
+                }
+              },
+              "feeAsset": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "orderId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "price": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/unboundedint@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantity": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/unboundedint@1",
+                  "kind": "scalar"
+                }
+              },
+              "role": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "OrderFillRole",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "Order": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "orderId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "fee": {
+                  "column": "fee"
+                },
+                "feeAsset": {
+                  "column": "feeAsset"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "orderId": {
+                  "column": "orderId"
+                },
+                "price": {
+                  "column": "price"
+                },
+                "quantity": {
+                  "column": "quantity"
+                },
+                "role": {
+                  "column": "role"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "OrderFill"
             }
           },
           "Stock": {
@@ -213,6 +657,21 @@
                 },
                 "to": {
                   "model": "Holding",
+                  "namespace": "public"
+                }
+              },
+              "Order": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "stockId"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
                   "namespace": "public"
                 }
               }
@@ -300,6 +759,21 @@
               }
             },
             "relations": {
+              "Order": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              },
               "Wallet": {
                 "cardinality": "1:1",
                 "nullable": true,
@@ -375,6 +849,13 @@
                   "kind": "scalar"
                 }
               },
+              "lockedBalance": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -440,6 +921,9 @@
                 "id": {
                   "column": "id"
                 },
+                "lockedBalance": {
+                  "column": "lockedBalance"
+                },
                 "updatedAt": {
                   "column": "updatedAt"
                 },
@@ -466,6 +950,11 @@
                   "expression": "quantity>=0",
                   "name": "holding_quantity_non_negative_0c3c802b",
                   "prefix": "holding_quantity_non_negative"
+                },
+                {
+                  "expression": "\"lockedQuantity\">=0",
+                  "name": "locked_quantity_non_negative_e4aba650",
+                  "prefix": "locked_quantity_non_negative"
                 }
               ],
               "columns": {
@@ -487,6 +976,15 @@
                   "default": {
                     "expression": "autoincrement()",
                     "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "lockedQuantity": {
+                  "codecId": "pg/unboundedint@1",
+                  "dataType": "pg/numeric",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
                   },
                   "nullable": false
                 },
@@ -585,6 +1083,323 @@
                   ]
                 }
               ]
+            },
+            "Order": {
+              "checks": [
+                {
+                  "expression": "\"side\" IN ('buy', 'sell')",
+                  "name": "Order_side_check_fb47016d",
+                  "prefix": "Order_side_check"
+                },
+                {
+                  "expression": "\"status\" IN ('pending', 'partially_filled', 'filled', 'cancelled')",
+                  "name": "Order_status_check_dd2f78f4",
+                  "prefix": "Order_status_check"
+                },
+                {
+                  "expression": "\"type\" IN ('limit', 'market')",
+                  "name": "Order_type_check_4d6efb34",
+                  "prefix": "Order_type_check"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "filledQuantity": {
+                  "codecId": "pg/unboundedint@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "holdingId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "price": {
+                  "codecId": "pg/unboundedint@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true
+                },
+                "quantity": {
+                  "codecId": "pg/unboundedint@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "side": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "OrderSide",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "OrderStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "stockId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "type": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "OrderType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Order_holdingId_idx_342a57ca"
+                  },
+                  "source": {
+                    "columns": [
+                      "holdingId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Holding"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Order_stockId_idx_601a9afb"
+                  },
+                  "source": {
+                    "columns": [
+                      "stockId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Stock"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Order_userId_idx_a489d58a"
+                  },
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "holdingId"
+                  ],
+                  "name": "Order_holdingId_idx_342a57ca",
+                  "prefix": "Order_holdingId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "stockId"
+                  ],
+                  "name": "Order_stockId_idx_601a9afb",
+                  "prefix": "Order_stockId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "Order_userId_idx_a489d58a",
+                  "prefix": "Order_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "OrderFill": {
+              "checks": [
+                {
+                  "expression": "\"role\" IN ('maker', 'taker')",
+                  "name": "OrderFill_role_check_65fba256",
+                  "prefix": "OrderFill_role_check"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "fee": {
+                  "codecId": "pg/unboundedint@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "feeAsset": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "orderId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "price": {
+                  "codecId": "pg/unboundedint@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "quantity": {
+                  "codecId": "pg/unboundedint@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "role": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "OrderFillRole",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "OrderFill_orderId_idx_d284871b"
+                  },
+                  "source": {
+                    "columns": [
+                      "orderId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "OrderFill"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "orderId"
+                  ],
+                  "name": "OrderFill_orderId_idx_d284871b",
+                  "prefix": "OrderFill_orderId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "Stock": {
               "columns": {
@@ -730,6 +1545,11 @@
                   "expression": "balance >= 0",
                   "name": "wallet_balance_non_negative_f70191a8",
                   "prefix": "wallet_balance_non_negative"
+                },
+                {
+                  "expression": "\"lockedBalance\" >= 0",
+                  "name": "wallet_locked_balance_non_negative_f57fbaf0",
+                  "prefix": "wallet_locked_balance_non_negative"
                 }
               ],
               "columns": {
@@ -769,6 +1589,15 @@
                   "default": {
                     "expression": "autoincrement()",
                     "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "lockedBalance": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
                   },
                   "nullable": false
                 },
@@ -823,16 +1652,48 @@
                 }
               ]
             }
+          },
+          "valueSet": {
+            "OrderFillRole": {
+              "kind": "valueSet",
+              "values": [
+                "maker",
+                "taker"
+              ]
+            },
+            "OrderSide": {
+              "kind": "valueSet",
+              "values": [
+                "buy",
+                "sell"
+              ]
+            },
+            "OrderStatus": {
+              "kind": "valueSet",
+              "values": [
+                "pending",
+                "partially_filled",
+                "filled",
+                "cancelled"
+              ]
+            },
+            "OrderType": {
+              "kind": "valueSet",
+              "values": [
+                "limit",
+                "market"
+              ]
+            }
           }
         },
         "id": "public",
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "805272d1f1b76239a2ac9bbd88dea982c599ea979a71b49353cce5acc7fb8a70"
+    "storageHash": "6390cbea4c2bfed3041f8d3ee83419079912e31c86985cfdf39f3e0227493fc7"
   },
   "execution": {
-    "executionHash": "75859809189f757048752db5df3c2b63c9794f7e46151d7adb7bae62fc363a60",
+    "executionHash": "3df033a085babcee6964d6d33e262b64f9a0154a7bcce06ed0baf84ccf2935db",
     "mutations": {
       "defaults": [
         {
@@ -866,6 +1727,76 @@
           },
           "ref": {
             "entry": "Holding",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "Order",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "Order",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "OrderFill",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "OrderFill",
             "field": "updatedAt",
             "namespace": "public"
           }

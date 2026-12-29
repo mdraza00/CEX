@@ -1,0 +1,312 @@
+[
+  {
+    "id": "dropCheckConstraint.Order.Order_status_check_3760ebd9",
+    "label": "Drop check constraint \"Order_status_check_3760ebd9\" on \"Order\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_status_check_3760ebd9",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_status_check_3760ebd9\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_3760ebd9",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"Order_status_check_3760ebd9\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"Order_status_check_3760ebd9\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" DROP CONSTRAINT \"Order_status_check_3760ebd9\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Order_status_check_3760ebd9\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_3760ebd9",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_status_check_3760ebd9\" on \"Order\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "setDefault.Holding.lockedQuantity",
+    "label": "Set default on \"Holding\".\"lockedQuantity\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "lockedQuantity",
+        "table": "Holding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"lockedQuantity\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Holding",
+          "lockedQuantity"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"lockedQuantity\" on \"Holding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"lockedQuantity\"",
+        "sql": "ALTER TABLE \"public\".\"Holding\" ALTER COLUMN \"lockedQuantity\" SET DEFAULT '0'::numeric"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "column.OrderFill.feeAsset",
+    "label": "Add column feeAsset to OrderFill",
+    "summary": "Adds column feeAsset to table OrderFill",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "OrderFill"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"feeAsset\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderFill",
+          "feeAsset"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"feeAsset\" on \"OrderFill\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"feeAsset\"",
+        "sql": "ALTER TABLE \"public\".\"OrderFill\" ADD COLUMN \"feeAsset\" text DEFAULT ('') NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"feeAsset\"",
+        "sql": "ALTER TABLE \"public\".\"OrderFill\" ALTER COLUMN \"feeAsset\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"feeAsset\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderFill",
+          "feeAsset"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"feeAsset\" on \"OrderFill\""
+        }
+      },
+      {
+        "description": "verify column \"feeAsset\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderFill",
+          "feeAsset",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"feeAsset\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderFill",
+          "feeAsset"
+        ]
+      },
+      {
+        "description": "verify column \"feeAsset\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OrderFill",
+          "feeAsset",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Holding.locked_quantity_non_negative_e4aba650",
+    "label": "Add check constraint \"locked_quantity_non_negative_e4aba650\" on \"Holding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "locked_quantity_non_negative_e4aba650",
+        "table": "Holding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"locked_quantity_non_negative_e4aba650\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "locked_quantity_non_negative_e4aba650",
+          "public",
+          "\"public\".\"Holding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"locked_quantity_non_negative_e4aba650\" on \"Holding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"locked_quantity_non_negative_e4aba650\"",
+        "sql": "ALTER TABLE \"public\".\"Holding\" ADD CONSTRAINT \"locked_quantity_non_negative_e4aba650\" CHECK (\"lockedQuantity\">=0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"locked_quantity_non_negative_e4aba650\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "locked_quantity_non_negative_e4aba650",
+          "public",
+          "\"public\".\"Holding\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.Order_status_check_dd2f78f4",
+    "label": "Add check constraint \"Order_status_check_dd2f78f4\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_status_check_dd2f78f4",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_status_check_dd2f78f4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_dd2f78f4",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_status_check_dd2f78f4\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Order_status_check_dd2f78f4\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"Order_status_check_dd2f78f4\" CHECK (\"status\" IN ('pending', 'partially_filled', 'filled', 'cancelled'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Order_status_check_dd2f78f4\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Order_status_check_dd2f78f4",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Wallet.wallet_locked_balance_non_negative_f57fbaf0",
+    "label": "Add check constraint \"wallet_locked_balance_non_negative_f57fbaf0\" on \"Wallet\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "wallet_locked_balance_non_negative_f57fbaf0",
+        "table": "Wallet"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"wallet_locked_balance_non_negative_f57fbaf0\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "wallet_locked_balance_non_negative_f57fbaf0",
+          "public",
+          "\"public\".\"Wallet\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"wallet_locked_balance_non_negative_f57fbaf0\" on \"Wallet\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"wallet_locked_balance_non_negative_f57fbaf0\"",
+        "sql": "ALTER TABLE \"public\".\"Wallet\" ADD CONSTRAINT \"wallet_locked_balance_non_negative_f57fbaf0\" CHECK (\"lockedBalance\" >= 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"wallet_locked_balance_non_negative_f57fbaf0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "wallet_locked_balance_non_negative_f57fbaf0",
+          "public",
+          "\"public\".\"Wallet\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

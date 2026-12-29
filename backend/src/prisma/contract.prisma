@@ -12,6 +12,7 @@ model User {
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
   Wallet    Wallet?
+  Order     Order[]
 }
 
 model Stock {
@@ -24,31 +25,91 @@ model Stock {
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
   Holding   Holding[]
+  Order     Order[]
 }
 
 model Wallet {
-  id        Int                @id @default(autoincrement())
-  balance   Int                @default(0)
-  currency  String             @default("USD")
-  userId    Int                @unique
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
-  User      User               @relation(fields: [userId], references: [id])
-  Holding   Holding[]
+  id            Int                @id @default(autoincrement())
+  balance       Int                @default(0)
+  lockedBalance Int                @default(0)
+  currency      String             @default("USD")
+  userId        Int                @unique
+  createdAt     DateTime           @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+  User          User               @relation(fields: [userId], references: [id])
+  Holding       Holding[]
 
   @@check(expression: sql`balance >= 0`, name: "wallet_balance_non_negative")
+  @@check(expression: sql`"lockedBalance" >= 0`, name: "wallet_locked_balance_non_negative")
 }
 
 model Holding {
-  id        Int                      @id @default(autoincrement())
-  walletId  Int
-  stockId   Int
-  quantity  BigInt(storage: numeric)
-  createdAt DateTime                 @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
-  Wallet    Wallet                   @relation(fields: [walletId], references: [id])
-  Stock     Stock                    @relation(fields: [stockId], references: [id])
+  id             Int                      @id @default(autoincrement())
+  walletId       Int
+  stockId        Int
+  quantity       BigInt(storage: numeric)
+  lockedQuantity BigInt(storage: numeric) @default(0)
+  createdAt      DateTime                 @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+  Order          Order[]
+  Wallet         Wallet                   @relation(fields: [walletId], references: [id])
+  Stock          Stock                    @relation(fields: [stockId], references: [id])
 
   @@unique([walletId, stockId])
   @@check(expression: sql`quantity>=0`, name: "holding_quantity_non_negative")
+  @@check(expression: sql`"lockedQuantity">=0`, name: "locked_quantity_non_negative")
+}
+
+enum OrderType {
+  LIMIT = "limit"
+  MARKET = "market"
+}
+
+enum OrderSide {
+  BUY = "buy"
+  SELL = "sell"
+}
+
+enum OrderStatus {
+  PENDING = "pending"
+  PARTIALLY_FILLED = "partially_filled"
+  FILLED = "filled"
+  CANCELLED = "cancelled"
+}
+
+model Order {
+  id             Int                      @id @default(autoincrement())
+  type           OrderType
+  side           OrderSide
+  price          BigInt(storage: numeric)?
+  quantity       BigInt(storage: numeric)
+  filledQuantity BigInt(storage: numeric)
+  status         OrderStatus
+  userId         Int
+  stockId        Int
+  holdingId      Int
+  createdAt      DateTime                 @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+  OrderFill      OrderFill[]
+  User           User                     @relation(fields: [userId], references: [id])
+  Stock          Stock                    @relation(fields: [stockId], references: [id])
+  Holding        Holding                  @relation(fields: [holdingId], references: [id])
+}
+
+enum OrderFillRole {
+  MAKER = "maker"
+  TAKER = "taker"
+}
+
+model OrderFill {
+  id        Int                      @id @default(autoincrement())
+  orderId   Int
+  price     BigInt(storage: numeric)
+  quantity  BigInt(storage: numeric)
+  fee       BigInt(storage: numeric)
+  feeAsset  String
+  role      OrderFillRole
+  Order     Order                    @relation(fields: [orderId], references: [id])
+  createdAt DateTime                 @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
 }

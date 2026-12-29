@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'805272d1f1b76239a2ac9bbd88dea982c599ea979a71b49353cce5acc7fb8a70'>;
+  StorageHashBase<'6390cbea4c2bfed3041f8d3ee83419079912e31c86985cfdf39f3e0227493fc7'>;
 export type ExecutionHash =
-  ExecutionHashBase<'75859809189f757048752db5df3c2b63c9794f7e46151d7adb7bae62fc363a60'>;
+  ExecutionHashBase<'3df033a085babcee6964d6d33e262b64f9a0154a7bcce06ed0baf84ccf2935db'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -290,7 +290,23 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
   : Encoded;
 type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 
-type FieldTypeOverrides = {};
+type FieldTypeOverrides = {
+  readonly public: {
+    readonly models: {
+      readonly Order: {
+        readonly side: { readonly output: 'buy' | 'sell'; readonly input: 'buy' | 'sell' };
+        readonly status: {
+          readonly output: 'pending' | 'partially_filled' | 'filled' | 'cancelled';
+          readonly input: 'pending' | 'partially_filled' | 'filled' | 'cancelled';
+        };
+        readonly type: { readonly output: 'limit' | 'market'; readonly input: 'limit' | 'market' };
+      };
+      readonly OrderFill: {
+        readonly role: { readonly output: 'maker' | 'taker'; readonly input: 'maker' | 'taker' };
+      };
+    };
+  };
+};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
   CodecTypes,
@@ -307,7 +323,21 @@ export type FieldInputTypes = FieldTypesFromDomain<
   'input',
   ContractBase['storage']['namespaces']
 >;
-type ColumnTypeOverrides = {};
+type ColumnTypeOverrides = {
+  readonly public: {
+    readonly Order: {
+      readonly side: { readonly output: 'buy' | 'sell'; readonly input: 'buy' | 'sell' };
+      readonly status: {
+        readonly output: 'pending' | 'partially_filled' | 'filled' | 'cancelled';
+        readonly input: 'pending' | 'partially_filled' | 'filled' | 'cancelled';
+      };
+      readonly type: { readonly output: 'limit' | 'market'; readonly input: 'limit' | 'market' };
+    };
+    readonly OrderFill: {
+      readonly role: { readonly output: 'maker' | 'taker'; readonly input: 'maker' | 'taker' };
+    };
+  };
+};
 export type StorageColumnTypes = ColumnTypesFromStorage<
   ContractBase['storage'],
   CodecTypes,
@@ -327,13 +357,47 @@ export namespace Models {
   export type public_Holding = {
     createdAt: FieldOutputTypes['public']['Holding']['createdAt'];
     id: FieldOutputTypes['public']['Holding']['id'];
+    lockedQuantity: FieldOutputTypes['public']['Holding']['lockedQuantity'];
     quantity: FieldOutputTypes['public']['Holding']['quantity'];
     stockId: FieldOutputTypes['public']['Holding']['stockId'];
     updatedAt: FieldOutputTypes['public']['Holding']['updatedAt'];
     walletId: FieldOutputTypes['public']['Holding']['walletId'];
+    Order: public_Order[];
     Stock: public_Stock;
     Wallet: public_Wallet;
-    readonly [RelationKeys]?: 'Stock' | 'Wallet';
+    readonly [RelationKeys]?: 'Order' | 'Stock' | 'Wallet';
+  };
+  export type public_Order = {
+    createdAt: FieldOutputTypes['public']['Order']['createdAt'];
+    filledQuantity: FieldOutputTypes['public']['Order']['filledQuantity'];
+    holdingId: FieldOutputTypes['public']['Order']['holdingId'];
+    id: FieldOutputTypes['public']['Order']['id'];
+    price: FieldOutputTypes['public']['Order']['price'];
+    quantity: FieldOutputTypes['public']['Order']['quantity'];
+    side: FieldOutputTypes['public']['Order']['side'];
+    status: FieldOutputTypes['public']['Order']['status'];
+    stockId: FieldOutputTypes['public']['Order']['stockId'];
+    type: FieldOutputTypes['public']['Order']['type'];
+    updatedAt: FieldOutputTypes['public']['Order']['updatedAt'];
+    userId: FieldOutputTypes['public']['Order']['userId'];
+    Holding: public_Holding;
+    OrderFill: public_OrderFill[];
+    Stock: public_Stock;
+    User: public_User;
+    readonly [RelationKeys]?: 'Holding' | 'OrderFill' | 'Stock' | 'User';
+  };
+  export type public_OrderFill = {
+    createdAt: FieldOutputTypes['public']['OrderFill']['createdAt'];
+    fee: FieldOutputTypes['public']['OrderFill']['fee'];
+    feeAsset: FieldOutputTypes['public']['OrderFill']['feeAsset'];
+    id: FieldOutputTypes['public']['OrderFill']['id'];
+    orderId: FieldOutputTypes['public']['OrderFill']['orderId'];
+    price: FieldOutputTypes['public']['OrderFill']['price'];
+    quantity: FieldOutputTypes['public']['OrderFill']['quantity'];
+    role: FieldOutputTypes['public']['OrderFill']['role'];
+    updatedAt: FieldOutputTypes['public']['OrderFill']['updatedAt'];
+    Order: public_Order;
+    readonly [RelationKeys]?: 'Order';
   };
   export type public_Stock = {
     createdAt: FieldOutputTypes['public']['Stock']['createdAt'];
@@ -345,7 +409,8 @@ export namespace Models {
     symbol: FieldOutputTypes['public']['Stock']['symbol'];
     updatedAt: FieldOutputTypes['public']['Stock']['updatedAt'];
     Holding: public_Holding[];
-    readonly [RelationKeys]?: 'Holding';
+    Order: public_Order[];
+    readonly [RelationKeys]?: 'Holding' | 'Order';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -354,14 +419,16 @@ export namespace Models {
     name: FieldOutputTypes['public']['User']['name'];
     password: FieldOutputTypes['public']['User']['password'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
+    Order: public_Order[];
     Wallet: public_Wallet | null;
-    readonly [RelationKeys]?: 'Wallet';
+    readonly [RelationKeys]?: 'Order' | 'Wallet';
   };
   export type public_Wallet = {
     balance: FieldOutputTypes['public']['Wallet']['balance'];
     createdAt: FieldOutputTypes['public']['Wallet']['createdAt'];
     currency: FieldOutputTypes['public']['Wallet']['currency'];
     id: FieldOutputTypes['public']['Wallet']['id'];
+    lockedBalance: FieldOutputTypes['public']['Wallet']['lockedBalance'];
     updatedAt: FieldOutputTypes['public']['Wallet']['updatedAt'];
     userId: FieldOutputTypes['public']['Wallet']['userId'];
     Holding: public_Holding[];
@@ -373,6 +440,8 @@ export namespace Models {
 export declare const models: {
   public: {
     Holding: Models.public_Holding;
+    Order: Models.public_Order;
+    OrderFill: Models.public_OrderFill;
     Stock: Models.public_Stock;
     User: Models.public_User;
     Wallet: Models.public_Wallet;
@@ -414,6 +483,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'function';
                     readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly lockedQuantity: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/unboundedint@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/unboundedint@1', '0'>;
                   };
                   readonly many: false;
                 };
@@ -481,6 +560,238 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'Wallet';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly Order: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly filledQuantity: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/unboundedint@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly holdingId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly price: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/unboundedint@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly quantity: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/unboundedint@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly side: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly stockId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'Order_holdingId_idx_342a57ca';
+                  readonly prefix: 'Order_holdingId_idx';
+                  readonly columns: readonly ['holdingId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Order_stockId_idx_601a9afb';
+                  readonly prefix: 'Order_stockId_idx';
+                  readonly columns: readonly ['stockId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Order_userId_idx_a489d58a';
+                  readonly prefix: 'Order_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['holdingId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Holding';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['stockId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Stock';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly OrderFill: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly fee: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/unboundedint@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly feeAsset: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly orderId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly price: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/unboundedint@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly quantity: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/unboundedint@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly role: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'OrderFill_orderId_idx_d284871b';
+                  readonly prefix: 'OrderFill_orderId_idx';
+                  readonly columns: readonly ['orderId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'OrderFill';
+                    readonly columns: readonly ['orderId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -644,6 +955,16 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly lockedBalance: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -677,6 +998,24 @@ type ContractBase = Omit<
               ];
             };
           };
+          readonly valueSet: {
+            readonly OrderFillRole: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['maker', 'taker'];
+            };
+            readonly OrderSide: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['buy', 'sell'];
+            };
+            readonly OrderStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['pending', 'partially_filled', 'filled', 'cancelled'];
+            };
+            readonly OrderType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['limit', 'market'];
+            };
+          };
         };
       };
     };
@@ -688,6 +1027,8 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly Holding: { readonly namespace: 'public' & NamespaceId; readonly model: 'Holding' };
+    readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
+    readonly OrderFill: { readonly namespace: 'public' & NamespaceId; readonly model: 'OrderFill' };
     readonly Stock: { readonly namespace: 'public' & NamespaceId; readonly model: 'Stock' };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
     readonly Wallet: { readonly namespace: 'public' & NamespaceId; readonly model: 'Wallet' };
@@ -709,6 +1050,10 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lockedQuantity: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/unboundedint@1' };
               };
               readonly quantity: {
                 readonly nullable: false;
@@ -732,6 +1077,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly Order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['holdingId'];
+                };
+              };
               readonly Stock: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -763,10 +1119,212 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
+                readonly lockedQuantity: { readonly column: 'lockedQuantity' };
                 readonly quantity: { readonly column: 'quantity' };
                 readonly stockId: { readonly column: 'stockId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly walletId: { readonly column: 'walletId' };
+              };
+            };
+          };
+          readonly Order: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly filledQuantity: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/unboundedint@1' };
+              };
+              readonly holdingId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly price: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/unboundedint@1' };
+              };
+              readonly quantity: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/unboundedint@1' };
+              };
+              readonly side: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly stockId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly Holding: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Holding';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['holdingId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly OrderFill: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrderFill';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
+              readonly Stock: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Stock';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['stockId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly User: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Order';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly filledQuantity: { readonly column: 'filledQuantity' };
+                readonly holdingId: { readonly column: 'holdingId' };
+                readonly id: { readonly column: 'id' };
+                readonly price: { readonly column: 'price' };
+                readonly quantity: { readonly column: 'quantity' };
+                readonly side: { readonly column: 'side' };
+                readonly status: { readonly column: 'status' };
+                readonly stockId: { readonly column: 'stockId' };
+                readonly type: { readonly column: 'type' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly OrderFill: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly fee: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/unboundedint@1' };
+              };
+              readonly feeAsset: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly orderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly price: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/unboundedint@1' };
+              };
+              readonly quantity: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/unboundedint@1' };
+              };
+              readonly role: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly Order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'OrderFill';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly fee: { readonly column: 'fee' };
+                readonly feeAsset: { readonly column: 'feeAsset' };
+                readonly id: { readonly column: 'id' };
+                readonly orderId: { readonly column: 'orderId' };
+                readonly price: { readonly column: 'price' };
+                readonly quantity: { readonly column: 'quantity' };
+                readonly role: { readonly column: 'role' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -818,6 +1376,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'Holding';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['stockId'];
+                };
+              };
+              readonly Order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -877,6 +1446,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly Order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly Wallet: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -925,6 +1505,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly lockedBalance: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -968,11 +1552,64 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly currency: { readonly column: 'currency' };
                 readonly id: { readonly column: 'id' };
+                readonly lockedBalance: { readonly column: 'lockedBalance' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
               };
             };
           };
+        };
+        readonly enum: {
+          readonly OrderFillRole: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'MAKER'; readonly value: 'maker' },
+              { readonly name: 'TAKER'; readonly value: 'taker' },
+            ];
+          };
+          readonly OrderSide: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'BUY'; readonly value: 'buy' },
+              { readonly name: 'SELL'; readonly value: 'sell' },
+            ];
+          };
+          readonly OrderStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'pending' },
+              { readonly name: 'PARTIALLY_FILLED'; readonly value: 'partially_filled' },
+              { readonly name: 'FILLED'; readonly value: 'filled' },
+              { readonly name: 'CANCELLED'; readonly value: 'cancelled' },
+            ];
+          };
+          readonly OrderType: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'LIMIT'; readonly value: 'limit' },
+              { readonly name: 'MARKET'; readonly value: 'market' },
+            ];
+          };
+        };
+        readonly enumMemberTypes?: {
+          readonly OrderFillRole: readonly [
+            { readonly name: 'MAKER'; readonly value: 'maker' },
+            { readonly name: 'TAKER'; readonly value: 'taker' },
+          ];
+          readonly OrderSide: readonly [
+            { readonly name: 'BUY'; readonly value: 'buy' },
+            { readonly name: 'SELL'; readonly value: 'sell' },
+          ];
+          readonly OrderStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'pending' },
+            { readonly name: 'PARTIALLY_FILLED'; readonly value: 'partially_filled' },
+            { readonly name: 'FILLED'; readonly value: 'filled' },
+            { readonly name: 'CANCELLED'; readonly value: 'cancelled' },
+          ];
+          readonly OrderType: readonly [
+            { readonly name: 'LIMIT'; readonly value: 'limit' },
+            { readonly name: 'MARKET'; readonly value: 'market' },
+          ];
         };
       };
     };
@@ -1029,6 +1666,64 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'Holding';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Order';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Order';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'OrderFill';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'OrderFill';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };
