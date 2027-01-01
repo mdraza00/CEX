@@ -9,6 +9,8 @@ import {
 } from "../schema";
 import { db } from "../prisma/db";
 import { ensurePlatformFeeAccount, ensureWallet } from "./wallet.controller";
+import type { FillResponse, OrderResponse, PlannedFill } from "../types";
+import { HttpError } from "../utils";
 
 const MAKER_FEE_BPS = 8n; // 0.08%
 const TAKER_FEE_BPS = 10n; // 0.10%
@@ -39,15 +41,6 @@ export function calcFee(amount: bigint, bps: bigint): bigint {
   return (amount * bps + 9_999n) / 10_000n;
 }
 
-class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
 function isRetryablePgError(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } } | null;
   const code = e?.code ?? e?.cause?.code;
@@ -71,28 +64,7 @@ async function runWithDeadlockRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-type FillResponse = {
-  id: number;
-  role: "taker" | "maker";
-  price: string;
-  quantity: string;
-  total: string;
-  fee: string;
-  feeAsset: string;
-  createdAt: Date;
-};
 
-type OrderResponse = {
-  id: number;
-  symbol: string;
-  side: "buy" | "sell";
-  type: "limit" | "market";
-  price: string | null;
-  quantity: string;
-  filledQuantity: string;
-  status: "pending" | "partially_filled" | "filled" | "cancelled";
-  createdAt: Date;
-};
 
 function handleOrderError(res: Response, label: string, err: unknown) {
   if (err instanceof HttpError) {
@@ -226,14 +198,7 @@ async function executeBuyOrder(
       let lastFillPrice: bigint | null = null;
       let availUsd = BigInt(buyerWallet.balance);
 
-      type PlannedFill = {
-        ask: (typeof candidateAsks)[number];
-        fillQty: bigint;
-        price: bigint;
-        costCents: bigint;
-        takerFeeCoin: bigint;
-        makerFeeUsd: bigint;
-      };
+      
       const plannedFills: PlannedFill[] = [];
 
       for (const ask of candidateAsks) {
