@@ -78,7 +78,7 @@ enum OrderStatus {
 }
 
 model Order {
-  id             Int                      @id @default(autoincrement())
+  id             Int                       @id @default(autoincrement())
   type           OrderType
   side           OrderSide
   price          BigInt(storage: numeric)?
@@ -88,12 +88,15 @@ model Order {
   userId         Int
   stockId        Int
   holdingId      Int
-  createdAt      DateTime                 @default(now()) @onCreate(now())
+  createdAt      DateTime                  @default(now()) @onCreate(now())
   updatedAt      temporal.UpdatedAt
   OrderFill      OrderFill[]
-  User           User                     @relation(fields: [userId], references: [id])
-  Stock          Stock                    @relation(fields: [stockId], references: [id])
-  Holding        Holding                  @relation(fields: [holdingId], references: [id])
+  User           User                      @relation(fields: [userId], references: [id])
+  Stock          Stock                     @relation(fields: [stockId], references: [id])
+  Holding        Holding                   @relation(fields: [holdingId], references: [id])
+
+  @@index([stockId, side, sort(price, Asc), sort(id, Asc)], name: "order_open_matching_idx", where: sql` TYPE='limit' AND status IN ('pending','partially_filled') AND price IS NOT NULL`)
+  @@index([userId, sort(createdAt, Desc)], name: "sort_by_user_createdAt_idx")
 }
 
 enum OrderFillRole {
@@ -112,4 +115,6 @@ model OrderFill {
   Order     Order                    @relation(fields: [orderId], references: [id])
   createdAt DateTime                 @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
+
+  @@index([role, sort(createdAt, Desc)], name: "sort_by_role_createdAt_idx")
 }

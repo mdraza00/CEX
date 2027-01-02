@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'6390cbea4c2bfed3041f8d3ee83419079912e31c86985cfdf39f3e0227493fc7'>;
+  StorageHashBase<'984edc9a88b96d557182d5b7fd9d98eea8f8d318b271dc27026b285c04e3fe62'>;
 export type ExecutionHash =
   ExecutionHashBase<'3df033a085babcee6964d6d33e262b64f9a0154a7bcce06ed0baf84ccf2935db'>;
 export type ProfileHash =
@@ -668,6 +668,27 @@ type ContractBase = Omit<
                   readonly columns: readonly ['userId'];
                   readonly unique: false;
                 },
+                {
+                  readonly name: 'order_open_matching_idx_7701b1c6';
+                  readonly prefix: 'order_open_matching_idx';
+                  readonly columns: readonly [
+                    'stockId',
+                    'side',
+                    { readonly name: 'price'; readonly direction: 'asc' },
+                    { readonly name: 'id'; readonly direction: 'asc' },
+                  ];
+                  readonly where: "TYPE='limit' AND status IN ('pending','partially_filled') AND price IS NOT NULL";
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sort_by_user_createdAt_idx_36535c62';
+                  readonly prefix: 'sort_by_user_createdAt_idx';
+                  readonly columns: readonly [
+                    'userId',
+                    { readonly name: 'createdAt'; readonly direction: 'desc' },
+                  ];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [
                 {
@@ -779,6 +800,15 @@ type ContractBase = Omit<
                   readonly name: 'OrderFill_orderId_idx_d284871b';
                   readonly prefix: 'OrderFill_orderId_idx';
                   readonly columns: readonly ['orderId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sort_by_role_createdAt_idx_2e8e9664';
+                  readonly prefix: 'sort_by_role_createdAt_idx';
+                  readonly columns: readonly [
+                    'role',
+                    { readonly name: 'createdAt'; readonly direction: 'desc' },
+                  ];
                   readonly unique: false;
                 },
               ];

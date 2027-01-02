@@ -1279,6 +1279,36 @@
                   "name": "Order_userId_idx_a489d58a",
                   "prefix": "Order_userId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "stockId",
+                    "side",
+                    {
+                      "direction": "asc",
+                      "name": "price"
+                    },
+                    {
+                      "direction": "asc",
+                      "name": "id"
+                    }
+                  ],
+                  "name": "order_open_matching_idx_7701b1c6",
+                  "prefix": "order_open_matching_idx",
+                  "unique": false,
+                  "where": "TYPE='limit' AND status IN ('pending','partially_filled') AND price IS NOT NULL"
+                },
+                {
+                  "columns": [
+                    "userId",
+                    {
+                      "direction": "desc",
+                      "name": "createdAt"
+                    }
+                  ],
+                  "name": "sort_by_user_createdAt_idx_36535c62",
+                  "prefix": "sort_by_user_createdAt_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -1391,6 +1421,18 @@
                   ],
                   "name": "OrderFill_orderId_idx_d284871b",
                   "prefix": "OrderFill_orderId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "role",
+                    {
+                      "direction": "desc",
+                      "name": "createdAt"
+                    }
+                  ],
+                  "name": "sort_by_role_createdAt_idx_2e8e9664",
+                  "prefix": "sort_by_role_createdAt_idx",
                   "unique": false
                 }
               ],
@@ -1690,7 +1732,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6390cbea4c2bfed3041f8d3ee83419079912e31c86985cfdf39f3e0227493fc7"
+    "storageHash": "984edc9a88b96d557182d5b7fd9d98eea8f8d318b271dc27026b285c04e3fe62"
   },
   "execution": {
     "executionHash": "3df033a085babcee6964d6d33e262b64f9a0154a7bcce06ed0baf84ccf2935db",
