@@ -1,9 +1,11 @@
 import type { Request, Response } from "express";
 import { and, or } from "@prisma/orm-postgres/orm-client";
-import { Order, OrderFill, Stock } from "../prisma/db";
-import { calcPayoutCents } from "./order.controller";
+import { db, Order, Stock } from "../prisma/db";
 
-const INTERVAL_CONFIG: Record<string, { bucketSec: number; lookbackSec: number }> = {
+const INTERVAL_CONFIG: Record<
+  string,
+  { bucketSec: number; lookbackSec: number }
+> = {
   "1D": { bucketSec: 1800, lookbackSec: 86_400 },
   "5D": { bucketSec: 7200, lookbackSec: 5 * 86_400 },
   "1M": { bucketSec: 43_200, lookbackSec: 30 * 86_400 },
@@ -19,7 +21,9 @@ function normalizeSymbol(raw: unknown): string {
 
 export async function getStocks(req: Request, res: Response) {
   try {
-    const stocks = await Stock.where({}).orderBy([(s) => s.id.asc()]).all();
+    const stocks = await Stock.where({})
+      .orderBy([(s) => s.id.asc()])
+      .all();
     return res
       .status(200)
       .json({ message: "stocks found successfully", stocks });
@@ -42,37 +46,49 @@ export async function getStockBySymbol(req: Request, res: Response) {
     }
 
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const orders = await Order.where((o) => o.stockId.eq(stock.id))
-      .select("id")
-      .all();
+    const scaleStr = (10n ** BigInt(stock.decimals)).toString();
+    const [statsRow] = await db.query(
+      db.raw
+        .sql`
+          SELECT
+            COUNT(*)::int4 AS count,
+            COALESCE((ARRAY_AGG(f.price ORDER BY f."createdAt" ASC, f.id ASC))[1], 0)::text AS "firstPrice",
+            COALESCE((ARRAY_AGG(f.price ORDER BY f."createdAt" DESC, f.id DESC))[1], 0)::text AS "lastPrice",
+            COALESCE(MAX(f.price), 0)::text AS "high24h",
+            COALESCE(MIN(f.price), 0)::text AS "low24h",
+            COALESCE(SUM(DIV(f.quantity * f.price, ${scaleStr}::numeric)), 0)::text AS "volume24h"
+          FROM "OrderFill" f
+          INNER JOIN "Order" o ON f."orderId" = o.id
+          WHERE o."stockId" = ${stock.id}
+            AND f.role = 'taker'
+            AND f."createdAt" >= ${since.toISOString()}::timestamptz
+        `
+        .returnsRow({
+          count: "pg/int4@1",
+          firstPrice: "pg/text@1",
+          lastPrice: "pg/text@1",
+          high24h: "pg/text@1",
+          low24h: "pg/text@1",
+          volume24h: "pg/text@1",
+        })
+        .build(),
+    );
 
     let change = 0;
     let changePercent = 0;
     let high24h = stock.price;
     let low24h = stock.price;
-    let volume24h = 0n;
+    let volume24h = "0";
 
-    if (orders.length > 0) {
-      const orderIds = orders.map((o) => o.id);
-      const fills = await OrderFill.where((f) =>
-        and(f.orderId.in(orderIds), f.role.eq("taker")),
-      )
-        .orderBy([(f) => f.createdAt.asc(), (f) => f.id.asc()])
-        .all();
-
-      const recentFills = fills.filter((f) => f.createdAt >= since);
-      if (recentFills.length > 0) {
-        const firstPrice = Number(recentFills[0]!.price);
-        const lastPrice = Number(recentFills[recentFills.length - 1]!.price);
-        change = lastPrice - firstPrice;
-        changePercent = firstPrice > 0 ? Number(((change / firstPrice) * 100).toFixed(2)) : 0;
-        high24h = Math.max(...recentFills.map((f) => Number(f.price)));
-        low24h = Math.min(...recentFills.map((f) => Number(f.price)));
-        volume24h = recentFills.reduce(
-          (acc, f) => acc + calcPayoutCents(f.quantity, f.price, stock.decimals),
-          0n,
-        );
-      }
+    if (statsRow && statsRow.count > 0) {
+      const firstPrice = Number(statsRow.firstPrice);
+      const lastPrice = Number(statsRow.lastPrice);
+      change = lastPrice - firstPrice;
+      changePercent =
+        firstPrice > 0 ? Number(((change / firstPrice) * 100).toFixed(2)) : 0;
+      high24h = Number(statsRow.high24h);
+      low24h = Number(statsRow.low24h);
+      volume24h = statsRow.volume24h;
     }
 
     return res.status(200).json({
@@ -82,7 +98,7 @@ export async function getStockBySymbol(req: Request, res: Response) {
         changePercent,
         high24h,
         low24h,
-        volume24h: volume24h.toString(),
+        volume24h,
       },
     });
   } catch (err) {
@@ -129,11 +145,17 @@ export async function getStockOrderBook(req: Request, res: Response) {
 
     const bids = [...bidLevels.entries()]
       .sort((a, b) => (a[0] > b[0] ? -1 : a[0] < b[0] ? 1 : 0)) // highest first
-      .map(([price, qty]) => ({ price: price.toString(), quantity: qty.toString() }));
+      .map(([price, qty]) => ({
+        price: price.toString(),
+        quantity: qty.toString(),
+      }));
 
     const asks = [...askLevels.entries()]
       .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) // lowest first
-      .map(([price, qty]) => ({ price: price.toString(), quantity: qty.toString() }));
+      .map(([price, qty]) => ({
+        price: price.toString(),
+        quantity: qty.toString(),
+      }));
 
     return res.status(200).json({
       symbol: stock.symbol,
@@ -165,31 +187,30 @@ export async function getStockTrades(req: Request, res: Response) {
       return res.status(404).json({ message: "Market not found" });
     }
 
-    const stockOrders = await Order.where((o) => o.stockId.eq(stock.id))
-      .select("id", "side")
-      .all();
-    if (stockOrders.length === 0) {
-      return res.status(200).json({ trades: [] });
-    }
-
-    const sideByOrderId = new Map(stockOrders.map((o) => [o.id, o.side]));
-    const orderIds = stockOrders.map((o) => o.id);
-
-    const fills = (
-      await OrderFill.where((f) =>
-        and(f.orderId.in(orderIds), f.role.eq("taker")),
-      )
-        .orderBy([(f) => f.createdAt.desc(), (f) => f.id.desc()])
-        .all()
-    ).slice(0, limit);
-
-    const trades = fills.map((f) => ({
-      id: f.id,
-      side: sideByOrderId.get(f.orderId) ?? "buy",
-      price: f.price.toString(),
-      quantity: f.quantity.toString(),
-      createdAt: f.createdAt,
-    }));
+    const trades = await db.query(
+      db.raw
+        .sql`
+          SELECT
+            f.id,
+            o.side::text AS side,
+            f.price::text AS price,
+            f.quantity::text AS quantity,
+            f."createdAt"
+          FROM "OrderFill" f
+          JOIN "Order" o ON f."orderId" = o.id
+          WHERE f.role = 'taker' AND o."stockId" = ${stock.id}
+          ORDER BY f."createdAt" DESC, f.id DESC
+          LIMIT ${limit}
+        `
+        .returnsRow({
+          id: "pg/int4@1",
+          side: "pg/text@1",
+          price: "pg/text@1",
+          quantity: "pg/text@1",
+          createdAt: "pg/timestamptz-date@1",
+        })
+        .build(),
+    );
 
     return res.status(200).json({ trades });
   } catch (err) {
@@ -204,7 +225,8 @@ export async function getStockCandles(req: Request, res: Response) {
     return res.status(400).json({ message: "Symbol is required" });
   }
 
-  const rawInterval = typeof req.query.interval === "string" ? req.query.interval.trim() : "1D";
+  const rawInterval =
+    typeof req.query.interval === "string" ? req.query.interval.trim() : "1D";
   const cfg = INTERVAL_CONFIG[rawInterval] ?? INTERVAL_CONFIG["1D"]!;
 
   try {
@@ -215,57 +237,56 @@ export async function getStockCandles(req: Request, res: Response) {
       return res.status(404).json({ message: "Market not found" });
     }
 
-    const stockOrders = await Order.where((o) => o.stockId.eq(stock.id))
-      .select("id")
-      .all();
-    if (stockOrders.length === 0) {
-      return res.status(200).json({ candles: [] });
-    }
-
     const since = new Date(Date.now() - cfg.lookbackSec * 1000);
-    const orderIds = stockOrders.map((o) => o.id);
-    const fills = await OrderFill.where((f) =>
-      and(f.orderId.in(orderIds), f.role.eq("taker")),
-    )
-      .orderBy([(f) => f.createdAt.asc(), (f) => f.id.asc()])
-      .all();
-
-    const relevant = fills.filter((f) => f.createdAt >= since);
-    if (relevant.length === 0) {
-      return res.status(200).json({ candles: [] });
-    }
-
     const scale = 10 ** stock.decimals;
-    const buckets = new Map<
-      number,
-      { time: number; open: number; high: number; low: number; close: number; volume: number }
-    >();
 
-    for (const f of relevant) {
-      const unixSec = Math.floor(f.createdAt.getTime() / 1000);
-      const bucketTime = Math.floor(unixSec / cfg.bucketSec) * cfg.bucketSec;
-      const price = Number(f.price);
-      const vol = Number(f.quantity) / scale;
+    const rows = await db.query(
+      db.raw
+        .sql`
+          WITH bucketed AS (
+            SELECT
+              (FLOOR(EXTRACT(EPOCH FROM f."createdAt") / ${cfg.bucketSec}) * ${cfg.bucketSec})::bigint AS bucket,
+              f.id,
+              f.price,
+              f.quantity,
+              f."createdAt"
+            FROM "OrderFill" f
+            JOIN "Order" o ON f."orderId" = o.id
+            WHERE o."stockId" = ${stock.id}
+              AND f.role = 'taker'
+              AND f."createdAt" >= ${since.toISOString()}::timestamptz
+          )
+          SELECT
+            bucket::text AS time,
+            (ARRAY_AGG(price ORDER BY "createdAt" ASC, id ASC))[1]::text AS open,
+            MAX(price)::text AS high,
+            MIN(price)::text AS low,
+            (ARRAY_AGG(price ORDER BY "createdAt" DESC, id DESC))[1]::text AS close,
+            SUM(quantity)::text AS volume
+          FROM bucketed
+          GROUP BY bucket
+          ORDER BY bucket ASC
+        `
+        .returnsRow({
+          time: "pg/text@1",
+          open: "pg/text@1",
+          high: "pg/text@1",
+          low: "pg/text@1",
+          close: "pg/text@1",
+          volume: "pg/text@1",
+        })
+        .build(),
+    );
 
-      const existing = buckets.get(bucketTime);
-      if (!existing) {
-        buckets.set(bucketTime, {
-          time: bucketTime,
-          open: price,
-          high: price,
-          low: price,
-          close: price,
-          volume: vol,
-        });
-      } else {
-        existing.high = Math.max(existing.high, price);
-        existing.low = Math.min(existing.low, price);
-        existing.close = price;
-        existing.volume += vol;
-      }
-    }
+    const candles = rows.map((r) => ({
+      time: Number(r.time),
+      open: Number(r.open),
+      high: Number(r.high),
+      low: Number(r.low),
+      close: Number(r.close),
+      volume: Number(r.volume) / scale,
+    }));
 
-    const candles = [...buckets.values()].sort((a, b) => a.time - b.time);
     return res.status(200).json({ candles });
   } catch (err) {
     console.error("getStockCandles failed", err);

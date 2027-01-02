@@ -41,6 +41,6 @@ Each run prints a summary table in the terminal **and** saves raw JSON to `load-
 | Run | Total Reqs | RPS | Err % | Overall p50 | Overall p95 | `/stocks/SOL` p95 | `/orderbook` p95 | `/trades` p95 | `/candles` p95 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `01-baseline` | 131 | 1.10 | 30.53% | 18,354.5 ms | 60,000.5 ms | 60,001.3 ms | 41,462.4 ms | 60,000.8 ms | 42,891.4 ms |
-| `02-pg-indexes` | — | — | — | — | — | — | — | — | — |
+| `02-pg-indexes` | 124 | 1.03 | 34.68% | 22,712.9 ms | 60,000.6 ms | 60,000.9 ms | 53,598.3 ms | 60,000.7 ms | 57,639.3 ms |
 | `03-sql-queries` | — | — | — | — | — | — | — | — | — |
 | `04-redis-cache` | — | — | — | — | — | — | — | — | — |

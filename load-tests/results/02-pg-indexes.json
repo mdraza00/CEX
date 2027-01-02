@@ -1,0 +1,48 @@
+{
+  "runName": "02-pg-indexes",
+  "timestamp": "2027-01-02T07:58:03.664Z",
+  "target": "http://13.233.255.182/api",
+  "symbol": "SOL",
+  "totalRequests": 124,
+  "rps": 1.03,
+  "errorRatePct": 34.68,
+  "overall": {
+    "avgMs": 22806.67428467742,
+    "p50Ms": 22712.9441,
+    "p95Ms": 60000.57933,
+    "p99Ms": null,
+    "maxMs": 60001.3737
+  },
+  "endpoints": {
+    "GET /stocks": {
+      "avgMs": 13711.168269999998,
+      "p50Ms": 9765.4667,
+      "p95Ms": 30180.675869999995,
+      "maxMs": 32402.2975
+    },
+    "GET /stocks/SOL": {
+      "avgMs": 30794.391043750005,
+      "p50Ms": 25419.19105,
+      "p95Ms": 60000.90096,
+      "maxMs": 60001.3737
+    },
+    "GET /stocks/SOL/orderbook": {
+      "avgMs": 24761.46351666667,
+      "p50Ms": 24865.5737,
+      "p95Ms": 53598.33184999998,
+      "maxMs": 55623.8265
+    },
+    "GET /stocks/SOL/trades": {
+      "avgMs": 31023.636483333335,
+      "p50Ms": 25017.9905,
+      "p95Ms": 60000.741435,
+      "maxMs": 60000.9352
+    },
+    "GET /stocks/SOL/candles?interval=1D": {
+      "avgMs": 31748.320366666667,
+      "p50Ms": 25591.5378,
+      "p95Ms": 57639.290324999994,
+      "maxMs": 60000.5591
+    }
+  }
+}
